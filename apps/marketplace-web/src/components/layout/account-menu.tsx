@@ -58,30 +58,30 @@ export function AccountMenu() {
         <DropdownMenuContent
           align="end"
           sideOffset={4}
-          className="w-[min(19rem,calc(100vw-1rem))] max-h-[calc(100vh-5rem)] overflow-y-auto rounded-3xl border-0 bg-white p-4 text-[#222] shadow-xl dark:bg-white dark:text-[#222]"
+          className="dark:bg-card dark:text-card-foreground max-h-[calc(100vh-5rem)] w-[min(19rem,calc(100vw-1rem))] overflow-y-auto rounded-3xl border-0 bg-white p-4 text-[#222] shadow-xl"
           onMouseEnter={() => setGuestMenuOpen(true)}
           onMouseLeave={() => setGuestMenuOpen(false)}
         >
           <div className="space-y-0.5 pb-3">
             <Button
               asChild
-              className="h-12 w-full rounded-full bg-primary text-base font-semibold text-white shadow-none hover:bg-[hsl(173,76%,23%)]"
+              className="bg-primary h-12 w-full rounded-full text-base font-semibold text-white shadow-none hover:bg-[hsl(173,76%,23%)]"
             >
               <Link href="/login">Sign in</Link>
             </Button>
             <Link
               href="/register"
-              className="flex items-center justify-center h-9 rounded-full text-center text-sm text-[#777] hover:text-[#171717] hover:bg-primary/20"
+              className="dark:text-muted-foreground dark:hover:text-foreground hover:bg-primary/20 flex h-9 items-center justify-center rounded-full text-center text-sm text-[#777] hover:text-[#171717]"
             >
               Register
             </Link>
           </div>
-          <DropdownMenuSeparator className="my-2 bg-[#e5e5e5]" />
+          <DropdownMenuSeparator className="dark:bg-border my-2 bg-[#e5e5e5]" />
           <nav aria-label="Account links" className="space-y-0.5 py-1">
             <DropdownMenuItem asChild>
               <Link
                 href="/account/orders"
-                className="h-10 rounded-md px-2.5 text-[15px] text-[#454545] focus:bg-[#f3f3f3] focus:text-[#171717]"
+                className="dark:text-muted-foreground dark:focus:bg-accent dark:focus:text-foreground h-10 rounded-md px-2.5 text-[15px] text-[#454545] focus:bg-[#f3f3f3] focus:text-[#171717]"
               >
                 <Package /> My Orders
               </Link>
@@ -89,7 +89,7 @@ export function AccountMenu() {
             <DropdownMenuItem asChild>
               <Link
                 href="/wishlist"
-                className="h-10 rounded-md px-2.5 text-[15px] text-[#454545] focus:bg-[#f3f3f3] focus:text-[#171717]"
+                className="dark:text-muted-foreground dark:focus:bg-accent dark:focus:text-foreground h-10 rounded-md px-2.5 text-[15px] text-[#454545] focus:bg-[#f3f3f3] focus:text-[#171717]"
               >
                 <Heart /> Wish List
               </Link>
@@ -97,18 +97,18 @@ export function AccountMenu() {
             <DropdownMenuItem asChild>
               <Link
                 href="/support/track-order"
-                className="h-10 rounded-md px-2.5 text-[15px] text-[#454545] focus:bg-[#f3f3f3] focus:text-[#171717]"
+                className="dark:text-muted-foreground dark:focus:bg-accent dark:focus:text-foreground h-10 rounded-md px-2.5 text-[15px] text-[#454545] focus:bg-[#f3f3f3] focus:text-[#171717]"
               >
                 <PackageCheck /> Track My Orders
               </Link>
             </DropdownMenuItem>
           </nav>
-          <DropdownMenuSeparator className="my-2 bg-[#e5e5e5]" />
+          <DropdownMenuSeparator className="dark:bg-border my-2 bg-[#e5e5e5]" />
           <nav aria-label="More account links" className="space-y-0.5 py-1">
             <DropdownMenuItem asChild>
               <Link
                 href="/account"
-                className="h-10 rounded-md px-2.5 text-[15px] text-[#777] focus:bg-[#f3f3f3] focus:text-[#171717]"
+                className="dark:text-muted-foreground dark:focus:bg-accent dark:focus:text-foreground h-10 rounded-md px-2.5 text-[15px] text-[#777] focus:bg-[#f3f3f3] focus:text-[#171717]"
               >
                 <Settings /> Settings
               </Link>
@@ -116,7 +116,7 @@ export function AccountMenu() {
             <DropdownMenuItem asChild>
               <a
                 href={`${env.NEXT_PUBLIC_VENDOR_URL}/login`}
-                className="h-10 rounded-md px-2.5 text-[15px] text-[#777] focus:bg-[#f3f3f3] focus:text-[#171717]"
+                className="dark:text-muted-foreground dark:focus:bg-accent dark:focus:text-foreground h-10 rounded-md px-2.5 text-[15px] text-[#777] focus:bg-[#f3f3f3] focus:text-[#171717]"
               >
                 <Store /> Seller Log in
               </a>
@@ -124,7 +124,7 @@ export function AccountMenu() {
             <DropdownMenuItem asChild>
               <Link
                 href="/support/returns"
-                className="h-10 rounded-md px-2.5 text-[15px] text-[#777] focus:bg-[#f3f3f3] focus:text-[#171717]"
+                className="dark:text-muted-foreground dark:focus:bg-accent dark:focus:text-foreground h-10 rounded-md px-2.5 text-[15px] text-[#777] focus:bg-[#f3f3f3] focus:text-[#171717]"
               >
                 <RotateCcw /> Return &amp; refund policy
               </Link>

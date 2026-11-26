@@ -5,17 +5,19 @@ import { Skeleton } from '@mitdrone/ui';
 import Image from 'next/image';
 import Link from 'next/link';
 
-import { Logo } from '@/components/layout/logo';
 import type { ReactNode } from 'react';
+
+import { Logo } from '@/components/layout/logo';
+
 
 export function AuthShell({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-screen bg-background">
+    <div className="bg-background min-h-screen">
       <header className="container flex h-20 items-center">
         <Logo />
       </header>
       <div className="container grid min-h-[calc(100vh-5rem)] items-center gap-10 py-6 lg:grid-cols-2 lg:gap-16 lg:py-10">
-        <div className="relative h-[220px] overflow-hidden rounded-3xl bg-muted lg:h-auto lg:min-h-[620px]">
+        <div className="bg-muted relative h-[220px] overflow-hidden rounded-3xl lg:h-auto lg:min-h-[620px]">
           <Image
             src="/hero-drone.jpg"
             alt="Drone ready for flight"
@@ -39,7 +41,9 @@ export function AuthShell({ children }: { children: ReactNode }) {
             {children}
           </GuestOnly>
           <p className="text-muted-foreground mt-6 text-center text-xs">
-            <Link href="/" className="hover:text-foreground">Return to the marketplace</Link>
+            <Link href="/" className="hover:text-foreground">
+              Return to the marketplace
+            </Link>
           </p>
         </div>
       </div>

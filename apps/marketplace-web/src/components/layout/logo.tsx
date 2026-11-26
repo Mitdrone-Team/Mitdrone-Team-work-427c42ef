@@ -9,14 +9,14 @@ export function Logo({ className }: { className?: string }) {
       className={`inline-flex items-center gap-2 font-semibold tracking-tight ${className ?? ''}`}
     >
       <Image
-        src="/apple-touch-icon.png"
-        alt=""
-        width={50}
-        height={50}
-        className="size-15 object-contain"
+        src="/images/branding/mitdrone-logo.png"
+        alt="Mitdrone"
+        width={1230}
+        height={1278}
+        className="size-10 object-contain"
         priority
       />
-      <span className="text-xl">Mitdrone</span>
+      <span className="text-base font-semibold">Mitdrone</span>
     </Link>
   );
 }

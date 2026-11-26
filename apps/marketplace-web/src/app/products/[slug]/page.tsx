@@ -3,6 +3,8 @@ import { formatMoney } from '@mitdrone/utils';
 import { BadgeCheck, MapPin, ShieldCheck, Truck } from 'lucide-react';
 import Link from 'next/link';
 
+import type { Metadata } from 'next';
+
 import { Breadcrumbs } from '@/components/layout/breadcrumbs';
 import { ProductGrid } from '@/components/product/product-card';
 import { ProductGallery } from '@/components/product/product-gallery';
@@ -13,7 +15,6 @@ import { ReviewsSection } from '@/components/product/reviews';
 import { getCategories, getProduct, getProducts, getReviews } from '@/lib/data';
 import { jsonLdString, productJsonLd, sanitizeDescription } from '@/lib/seo';
 
-import type { Metadata } from 'next';
 
 export const revalidate = 60;
 
@@ -70,7 +71,7 @@ export default async function ProductPage({ params }: Props) {
       />
 
       <div className="grid gap-10 lg:grid-cols-2">
-        <ProductGallery images={product.images} title={product.title} />
+        <ProductGallery images={product.images} slug={product.slug} title={product.title} />
         <div className="space-y-6">
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">

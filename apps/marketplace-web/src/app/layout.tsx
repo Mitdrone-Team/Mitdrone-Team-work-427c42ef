@@ -1,19 +1,19 @@
 import '@mitdrone/ui/styles.css';
 import './globals.css';
 
-import { env } from '@/lib/env';
 
+import { MarketplaceChrome } from './marketplace-chrome';
 import { Providers } from './providers';
 
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 
-import { MarketplaceChrome } from './marketplace-chrome';
+import { env } from '@/lib/env';
 
 export const metadata: Metadata = {
   metadataBase: new URL(env.NEXT_PUBLIC_APP_URL),
   title: { default: 'Mitdrone | Secure Drone Marketplace', template: '%s | Mitdrone' },
-  icons: { icon: '/icon.png' },
+  icons: { icon: '/icon.png', apple: '/icon.png' },
   description:
     'Buy, sell, rent and discover verified drones, equipment and drone services in Nigeria and across Africa.',
   openGraph: {
