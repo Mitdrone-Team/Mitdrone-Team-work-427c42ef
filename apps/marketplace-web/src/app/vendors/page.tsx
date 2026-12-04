@@ -2,12 +2,13 @@ import { EmptyState } from '@mitdrone/ui';
 import { Store } from 'lucide-react';
 import { Suspense } from 'react';
 
+import type { SearchParams } from '@/lib/query';
+import type { Metadata } from 'next';
+
 import { FilterLinks, VENDOR_TYPE_LABELS, VendorCard } from '@/components/directory/cards';
 import { ListingPagination } from '@/components/listing/sort-and-pagination';
 import { getVendors } from '@/lib/data';
 
-import type { SearchParams } from '@/lib/query';
-import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'Verified sellers',
@@ -53,7 +54,7 @@ export default async function VendorsPage({
           description="Try a different seller type."
         />
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3">
           {result.data.map((v) => (
             <li key={v.id}>
               <VendorCard vendor={v} />

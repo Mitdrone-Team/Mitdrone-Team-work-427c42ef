@@ -99,19 +99,27 @@ export function ProductCard({
             </p>
           ) : null}
           <div className="relative z-10 flex gap-2">
-            <Button asChild variant="outline" size="sm" className="flex-1 px-2">
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="min-w-0 flex-1 whitespace-nowrap px-3 py-2 text-xs sm:text-sm"
+            >
               <Link href={href}>Details</Link>
             </Button>
             {isRental ? (
-              <Button asChild size="sm" className="flex-1 px-2">
+              <Button
+                asChild
+                size="sm"
+                className="min-w-0 flex-1 whitespace-nowrap px-3 py-2 text-xs sm:text-sm"
+              >
                 <Link href={href}>{isRental ? 'Check availability' : 'Add to cart'}</Link>
               </Button>
             ) : (
               <AddToCartButton
                 product={product}
                 size="sm"
-                className="flex-1 px-2"
-                label="Add to Cart"
+                className="min-w-0 flex-1 whitespace-nowrap px-3 py-2 text-xs sm:text-sm"
               />
             )}
           </div>
@@ -124,7 +132,7 @@ export function ProductCard({
 export function ProductGrid({ products, className }: { products: Product[]; className?: string }) {
   return (
     <ul
-      className={`grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-5 ${className ?? ''}`}
+      className={`grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-4 md:grid-cols-3 lg:grid-cols-5 ${className ?? ''}`}
     >
       {products.map((product, index) => (
         <li key={product.id} className="flex min-w-0">

@@ -14,7 +14,6 @@ import {
   Button,
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
   ErrorState,
@@ -34,15 +33,18 @@ import {
   toast,
 } from '@mitdrone/ui';
 import dynamic from 'next/dynamic';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import React from 'react';
 import { useForm, type Resolver } from 'react-hook-form';
 
-import { applyApiError } from '@/lib/forms';
 
 import { CategoryField, NumberField, TagsField } from './form-parts';
 
 import type { z } from 'zod';
+
+import { applyApiError } from '@/lib/forms';
 
 // TipTap is only downloaded on the pages that edit descriptions.
 const RichTextEditor = dynamic(() => import('./rich-text-editor'), {
@@ -64,6 +66,143 @@ const CONDITIONS = [
   { value: 'used', label: 'Used' },
   { value: 'refurbished', label: 'Refurbished' },
 ];
+
+interface UploadedImage {
+  id: string;
+  url: string;
+  publicId: string;
+}
+
+function CloudinaryUpload({
+  value,
+  onChange,
+}: {
+  value: UploadedImage[];
+  onChange: (v: UploadedImage[]) => void;
+}) {
+  const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
+  const uploadPreset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
+
+  const MAX_IMAGES = 5;
+  const MAX_SIZE_MB = 5;
+
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    if (files.length === 0) return;
+
+    if (!cloudName || !uploadPreset) {
+      toast.error('Cloudinary is not configured. Contact support.');
+      return;
+    }
+
+    const next = [...value];
+    for (const file of files) {
+      if (next.length >= MAX_IMAGES) break;
+      if (file.size > MAX_SIZE_MB * 1024 * 1024) {
+        toast.error(`${file.name} exceeds ${MAX_SIZE_MB}MB limit.`);
+        continue;
+      }
+      if (!file.type.startsWith('image/')) {
+        toast.error(`${file.name} is not an image.`);
+        continue;
+      }
+
+      try {
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('upload_preset', uploadPreset);
+
+        const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
+          method: 'POST',
+          body: formData,
+        });
+
+        if (!res.ok) {
+          toast.error(`Upload failed for ${file.name}`);
+          continue;
+        }
+
+        const data = await res.json();
+        next.push({
+          id: `img_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          url: data.secure_url,
+          publicId: data.public_id,
+        });
+      } catch {
+        toast.error(`Upload failed for ${file.name}`);
+      }
+    }
+
+    onChange(next);
+    e.target.value = '';
+  };
+
+  const removeImage = (id: string) => {
+    onChange(value.filter((img) => img.id !== id));
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-2">
+        <span className="text-sm font-medium leading-none">Product photos</span>
+        <p className="text-muted-foreground text-xs">
+          {value.length}/{MAX_IMAGES} images
+        </p>
+      </div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {value.map((img) => (
+          <div key={img.id} className="relative aspect-square overflow-hidden rounded-lg border">
+            <Image
+              src={img.url}
+              alt={`Product photo ${img.id}`}
+              className="h-full w-full object-cover"
+              fill
+              sizes="(max-width: 640px) 100vw, 50vw"
+            />
+            <Button
+              variant="destructive"
+              size="icon"
+              className="absolute right-1 top-1"
+              onClick={() => removeImage(img.id)}
+            >
+              ×
+            </Button>
+          </div>
+        ))}
+        {value.length < MAX_IMAGES && (
+          <label className="hover:border-primary flex aspect-square cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed transition-colors">
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              className="sr-only"
+              onChange={handleFileSelect}
+            />
+            <svg
+              className="text-muted-foreground mb-1 h-6 w-6"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={1.5}
+                d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+              />
+            </svg>
+            <span className="text-muted-foreground text-xs">Add photos</span>
+          </label>
+        )}
+      </div>
+      {value.length > 0 && (
+        <p className="text-muted-foreground text-xs">
+          Images are uploaded to Cloudinary and appear on the storefront after approval.
+        </p>
+      )}
+    </div>
+  );
+}
 
 function toFormValues(p?: Product): Input {
   return {
@@ -90,6 +229,7 @@ function Editor({ product }: { product?: Product }) {
   const v = user?.vendorId ?? '';
   const create = useCreateProduct(v);
   const update = useUpdateProduct(v, product?.id ?? '');
+  const [images, setImages] = React.useState<UploadedImage[]>([]);
   const form = useForm<Input, unknown, ProductFormValues>({
     resolver: zodResolver(productFormSchema) as unknown as Resolver<
       Input,
@@ -99,6 +239,18 @@ function Editor({ product }: { product?: Product }) {
     defaultValues: toFormValues(product),
   });
   const notApproved = form.formState.errors.root?.message?.toLowerCase().includes('approved');
+
+  React.useEffect(() => {
+    if (product?.images?.length) {
+      setImages(
+        product.images.map((img, idx) => ({
+          id: `img_existing_${idx}`,
+          url: img.url,
+          publicId: `existing_${idx}`,
+        })),
+      );
+    }
+  }, [product]);
 
   return (
     <Form {...form}>
@@ -189,11 +341,10 @@ function Editor({ product }: { product?: Product }) {
             <Card>
               <CardHeader>
                 <CardTitle>Photos</CardTitle>
-                <CardDescription>
-                  Image upload is not part of this demo build. A placeholder illustration is used
-                  automatically.
-                </CardDescription>
               </CardHeader>
+              <CardContent className="space-y-4">
+                <CloudinaryUpload value={images} onChange={setImages} />
+              </CardContent>
             </Card>
           </div>
 

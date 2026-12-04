@@ -1,4 +1,10 @@
-import { api, ApiClientError, configureApiClient, isApiError, type ClientConfig } from '@mitdrone/sdk';
+import {
+  api,
+  ApiClientError,
+  configureApiClient,
+  isApiError,
+  type ClientConfig,
+} from '@mitdrone/sdk';
 
 import type { LoginRequest, RegisterRequest, Role, User } from '@mitdrone/types';
 
@@ -11,7 +17,7 @@ export interface AuthState {
 }
 
 export interface AuthControllerOptions {
-  /** @deprecated Cookie sessions are shared according to backend cookie scope. */
+  /** Namespace for mock-only Web Storage keys (e.g. the mirrored access token). */
   storageKey?: string;
   /** Enables the mock server's in-memory bearer token compatibility. Never enable for production. */
   mockMode?: boolean;
@@ -70,6 +76,7 @@ export class AuthController {
   private readonly allowedRoles: readonly Role[] | undefined;
   private readonly onSessionExpired: (() => void) | undefined;
   private readonly mockMode: boolean;
+  private readonly storageKey: string;
   private mockAccessToken: string | null = null;
   private csrfToken: string | null = null;
   private restoring: Promise<void> | null = null;
@@ -78,6 +85,35 @@ export class AuthController {
     this.allowedRoles = options.allowedRoles;
     this.onSessionExpired = options.onSessionExpired;
     this.mockMode = options.mockMode ?? false;
+    this.storageKey = options.storageKey ?? 'mitdrone.auth';
+  }
+
+  /** Mock-only: the in-memory access token is mirrored to localStorage so the session survives a
+   * full page reload in apps that call the mock fetch handler directly (dashboards). Production
+   * uses an httpOnly cookie and never touches Web Storage. */
+  private get mockAccessStorageKey(): string {
+    return `${this.storageKey}.mockAccess`;
+  }
+
+  private persistMockToken(): void {
+    if (!this.mockMode || typeof window === 'undefined') return;
+    try {
+      if (this.mockAccessToken)
+        window.localStorage.setItem(this.mockAccessStorageKey, this.mockAccessToken);
+      else window.localStorage.removeItem(this.mockAccessStorageKey);
+    } catch {
+      // Storage can be unavailable (private mode, quota); the session still works in memory.
+    }
+  }
+
+  private hydrateMockToken(): void {
+    if (!this.mockMode || typeof window === 'undefined') return;
+    try {
+      const stored = window.localStorage.getItem(this.mockAccessStorageKey);
+      if (stored && !this.mockAccessToken) this.mockAccessToken = stored;
+    } catch {
+      // Ignore unreadable storage; restore falls back to the cookie/401 path.
+    }
   }
 
   bindApiClient(): void {
@@ -106,6 +142,7 @@ export class AuthController {
   restore = (): Promise<void> => {
     this.restoring ??= (async () => {
       this.setState({ ...this.state, isRestoring: true });
+      this.hydrateMockToken();
       try {
         await this.reloadUser();
       } catch (error) {
@@ -138,6 +175,7 @@ export class AuthController {
       this.mockAccessToken =
         typeof response.tokens.accessToken === 'string' ? response.tokens.accessToken : null;
       configureApiClient({ getAccessToken: () => this.mockAccessToken });
+      this.persistMockToken();
     }
     return this.reloadUser();
   };
@@ -156,6 +194,7 @@ export class AuthController {
       }
     }
     this.mockAccessToken = null;
+    this.persistMockToken();
     const hadToken = this.csrfToken !== null;
     this.csrfToken = null;
     configureApiClient({
@@ -199,6 +238,7 @@ export class AuthController {
     const wasAuthenticated = this.state.status === 'authenticated';
     this.csrfToken = null;
     this.mockAccessToken = null;
+    this.persistMockToken();
     this.setUnauthenticated();
     if (wasAuthenticated) this.onSessionExpired?.();
   }

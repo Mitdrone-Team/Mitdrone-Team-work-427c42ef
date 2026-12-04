@@ -1,5 +1,6 @@
 import { slugify } from '@mitdrone/utils';
 
+import { toCloudinaryUrl } from './lib/cloudinary';
 import { addHours, at, daysAhead, daysAgo, faker, kobo, makeId, naira, pad, round1 } from './rng';
 
 import type {
@@ -35,6 +36,14 @@ interface ProductOpts {
   status?: ProductStatus;
   stock?: number;
   variants?: [name: string, deltaNaira: number][];
+  /** Cloudinary public IDs for product images (auto-converted to optimized URLs at runtime) */
+  images?: string[];
+  /** Custom HTML description (overrides the default generated text) */
+  description?: string;
+  /** Custom short description for product cards */
+  shortDescription?: string;
+  /** Custom specs override */
+  specs?: Record<string, string>;
 }
 type ProductDef = [
   title: string,
@@ -61,6 +70,13 @@ export const PRODUCT_DEFS: ProductDef[] = [
     ['consumer-drones', 'photography-and-filmmaking-drones'],
     1,
     {
+      images: [
+        't7tjdzcvbgplr9fbrg1o',
+        'hyyfj9ovcqumvbhjaksc',
+        'ak89jiamemeoqmgwbs8q',
+        'syoijpphdkrc1nvlwqt7',
+      ],
+
       featured: true,
       stock: 12,
       variants: [
@@ -78,6 +94,8 @@ export const PRODUCT_DEFS: ProductDef[] = [
     ['consumer-drones', 'photography-and-filmmaking-drones'],
     1,
     {
+      images: ['l8j6arw4igw1ylvmnhhc', 'u1xblrxps0ubhxwwumja', 'pnpwnavk2rzuomo7caaj'],
+
       featured: true,
       deal: 10,
       stock: 9,
@@ -96,6 +114,8 @@ export const PRODUCT_DEFS: ProductDef[] = [
     ['photography-and-filmmaking-drones'],
     3,
     {
+      images: ['u1xblrxps0ubhxwwumja', 'l8j6arw4igw1ylvmnhhc', 'stht8vok0bjkp38zofdx'],
+
       featured: true,
       stock: 6,
       variants: [
@@ -112,7 +132,11 @@ export const PRODUCT_DEFS: ProductDef[] = [
     5_900_000,
     ['enterprise-drones', 'mapping-and-surveying-drones', 'inspection-drones'],
     1,
-    { featured: true, stock: 5 },
+    {
+      images: ['pnpwnavk2rzuomo7caaj', 'qsyc2vc7x2zplvpyxpus', 'twqhgvy2dccqawbzhm6a'],
+      featured: true,
+      stock: 5,
+    },
   ],
   [
     'DJI Mavic 3 Thermal (M3T)',
@@ -122,7 +146,12 @@ export const PRODUCT_DEFS: ProductDef[] = [
     6_800_000,
     ['enterprise-drones', 'inspection-drones', 'security-and-surveillance-drones'],
     3,
-    { featured: true, deal: 10, stock: 4 },
+    {
+      images: ['stht8vok0bjkp38zofdx', 'nauawjzwla97yi2pxuf3', 'swsmhl2026bd0t4xbcxk'],
+      featured: true,
+      deal: 10,
+      stock: 4,
+    },
   ],
   [
     'DJI Matrice 350 RTK',
@@ -132,7 +161,11 @@ export const PRODUCT_DEFS: ProductDef[] = [
     18_500_000,
     ['enterprise-drones', 'inspection-drones'],
     3,
-    { featured: true, stock: 2 },
+    {
+      images: ['qsyc2vc7x2zplvpyxpus', 'fokjubrkpvrg2trhmlb9', 'adjatsqjujp16598anpt'],
+      featured: true,
+      stock: 2,
+    },
   ],
   [
     'DJI Agras T50 Spraying Drone',
@@ -142,7 +175,16 @@ export const PRODUCT_DEFS: ProductDef[] = [
     14_900_000,
     ['agricultural-drones'],
     2,
-    { featured: true, stock: 3 },
+    {
+      images: [
+        'twqhgvy2dccqawbzhm6a',
+        'c3zygnrc2lvn5k5nm1be',
+        'adjatsqjujp16598anpt',
+        'yq93pcm5hokozcof4mmg',
+      ],
+      featured: true,
+      stock: 3,
+    },
   ],
   [
     'DJI Agras T25 Spraying Drone',
@@ -152,7 +194,12 @@ export const PRODUCT_DEFS: ProductDef[] = [
     9_400_000,
     ['agricultural-drones'],
     2,
-    { featured: true, deal: 10, stock: 4 },
+    {
+      images: ['adjatsqjujp16598anpt', 'twqhgvy2dccqawbzhm6a', 'c3zygnrc2lvn5k5nm1be'],
+      featured: true,
+      deal: 10,
+      stock: 4,
+    },
   ],
   [
     'DJI Phantom 4 RTK',
@@ -162,9 +209,29 @@ export const PRODUCT_DEFS: ProductDef[] = [
     4_900_000,
     ['mapping-and-surveying-drones'],
     3,
-    { stock: 3 },
+    {
+      images: ['uljkhx5axo6msekj065n', 'rpto9p9fpvlmuge006kc', 'zajskrfcpj88y9yieqan'],
+      stock: 3,
+    },
   ],
-  ['DJI Avata 2 FPV Combo', 'DJI', 'drone', 'new', 1_250_000, ['fpv-drones'], 1, { stock: 8 }],
+  [
+    'DJI Avata 2 FPV Combo',
+    'DJI',
+    'drone',
+    'new',
+    1_250_000,
+    ['fpv-drones'],
+    1,
+    {
+      images: [
+        'd71rueojowbcnl3wtibg',
+        'hbliroqafmm9dunk6u2e',
+        'zfzy3djj2z2s4gtbkxlw',
+        'oj2jkm1hhn6dgvbdqayo',
+      ],
+      stock: 8,
+    },
+  ],
   [
     'Autel EVO Lite+ Premium Bundle',
     'Autel Robotics',
@@ -173,7 +240,10 @@ export const PRODUCT_DEFS: ProductDef[] = [
     1_850_000,
     ['consumer-drones', 'photography-and-filmmaking-drones'],
     3,
-    { stock: 7 },
+    {
+      images: ['rpto9p9fpvlmuge006kc', 'b6zfnl9aqpmlvioedi8q', 'ncenrvoc57zxugiohxld'],
+      stock: 7,
+    },
   ],
   [
     'Autel EVO Max 4N',
@@ -183,7 +253,10 @@ export const PRODUCT_DEFS: ProductDef[] = [
     6_200_000,
     ['enterprise-drones', 'security-and-surveillance-drones'],
     3,
-    { stock: 3 },
+    {
+      images: ['zajskrfcpj88y9yieqan', 'b6zfnl9aqpmlvioedi8q', 'ncenrvoc57zxugiohxld'],
+      stock: 3,
+    },
   ],
   [
     'Autel EVO II Dual 640T V3',
@@ -193,7 +266,10 @@ export const PRODUCT_DEFS: ProductDef[] = [
     8_900_000,
     ['inspection-drones', 'security-and-surveillance-drones'],
     3,
-    { stock: 2 },
+    {
+      images: ['b6zfnl9aqpmlvioedi8q', 'ncenrvoc57zxugiohxld', 'rpto9p9fpvlmuge006kc'],
+      stock: 2,
+    },
   ],
   [
     'Parrot ANAFI USA',
@@ -203,9 +279,24 @@ export const PRODUCT_DEFS: ProductDef[] = [
     7_400_000,
     ['enterprise-drones', 'security-and-surveillance-drones'],
     3,
-    { stock: 2 },
+    {
+      images: ['ncenrvoc57zxugiohxld', 'b6zfnl9aqpmlvioedi8q', 'rpto9p9fpvlmuge006kc'],
+      stock: 2,
+    },
   ],
-  ['Parrot ANAFI Ai', 'Parrot', 'drone', 'new', 5_200_000, ['inspection-drones'], 3, { stock: 3 }],
+  [
+    'Parrot ANAFI Ai',
+    'Parrot',
+    'drone',
+    'new',
+    5_200_000,
+    ['inspection-drones'],
+    3,
+    {
+      images: ['gn2vvuwawjbzj3ymuzu9', 'b7fzpyxgc1z4fstjl7qa', 'tbrpzyfvkwwdzuhb6spw'],
+      stock: 3,
+    },
+  ],
   [
     'Skydio X10',
     'Skydio',
@@ -214,7 +305,10 @@ export const PRODUCT_DEFS: ProductDef[] = [
     16_800_000,
     ['enterprise-drones', 'inspection-drones'],
     3,
-    { stock: 2 },
+    {
+      images: ['b7fzpyxgc1z4fstjl7qa', 'tbrpzyfvkwwdzuhb6spw', 'iewkzxmw2vwxbilpbewy'],
+      stock: 2,
+    },
   ],
   [
     'Briech Survey Fixed-Wing',
@@ -224,7 +318,11 @@ export const PRODUCT_DEFS: ProductDef[] = [
     8_500_000,
     ['fixed-wing-drones', 'mapping-and-surveying-drones'],
     4,
-    { featured: true, stock: 4 },
+    {
+      images: ['tbrpzyfvkwwdzuhb6spw', 'iewkzxmw2vwxbilpbewy', 'wirljdbq2vwwmxlswz30'],
+      featured: true,
+      stock: 4,
+    },
   ],
   [
     'Briech Crop Sprayer 20L',
@@ -234,7 +332,10 @@ export const PRODUCT_DEFS: ProductDef[] = [
     5_800_000,
     ['agricultural-drones'],
     4,
-    { stock: 6 },
+    {
+      images: ['c3zygnrc2lvn5k5nm1be', 'twqhgvy2dccqawbzhm6a', 'adjatsqjujp16598anpt'],
+      stock: 6,
+    },
   ],
   [
     'Terra VTOL Mapper',
@@ -244,7 +345,11 @@ export const PRODUCT_DEFS: ProductDef[] = [
     12_300_000,
     ['vtol-drones', 'mapping-and-surveying-drones'],
     5,
-    { featured: true, stock: 2 },
+    {
+      images: ['iewkzxmw2vwxbilpbewy', 'wirljdbq2vwwmxlswz30', 'tbrpzyfvkwwdzuhb6spw'],
+      featured: true,
+      stock: 2,
+    },
   ],
   [
     'Terra Inspection Quad',
@@ -254,7 +359,10 @@ export const PRODUCT_DEFS: ProductDef[] = [
     4_300_000,
     ['inspection-drones'],
     5,
-    { stock: 5 },
+    {
+      images: ['wirljdbq2vwwmxlswz30', 'tbrpzyfvkwwdzuhb6spw', 'iewkzxmw2vwxbilpbewy'],
+      stock: 5,
+    },
   ],
   [
     'Ken Drone Delivery Quad',
@@ -264,7 +372,10 @@ export const PRODUCT_DEFS: ProductDef[] = [
     3_900_000,
     ['delivery-drones'],
     6,
-    { stock: 5 },
+    {
+      images: ['qd8zckiv3sasnfnfrig5', 'kr73mktropfilj0i3xyn', 'nngrqusumd6dikbvoqb7'],
+      stock: 5,
+    },
   ],
   [
     'Ken Drone Security Patrol',
@@ -274,7 +385,11 @@ export const PRODUCT_DEFS: ProductDef[] = [
     2_750_000,
     ['security-and-surveillance-drones'],
     6,
-    { deal: 10, stock: 6 },
+    {
+      images: ['kr73mktropfilj0i3xyn', 'qd8zckiv3sasnfnfrig5', 'q14jdn6r00qsq41qgihr'],
+      deal: 10,
+      stock: 6,
+    },
   ],
   [
     'DJI Mavic 2 Pro (Used)',
@@ -284,7 +399,10 @@ export const PRODUCT_DEFS: ProductDef[] = [
     650_000,
     ['used-drones', 'photography-and-filmmaking-drones'],
     8,
-    { stock: 1 },
+    {
+      images: ['nngrqusumd6dikbvoqb7', 'ht325v2mpaqa5bfjtayh', 'q14jdn6r00qsq41qgihr'],
+      stock: 1,
+    },
   ],
   [
     'DJI Phantom 4 Pro V2 (Refurbished)',
@@ -294,7 +412,10 @@ export const PRODUCT_DEFS: ProductDef[] = [
     900_000,
     ['refurbished-drones', 'photography-and-filmmaking-drones'],
     8,
-    { stock: 2 },
+    {
+      images: ['q14jdn6r00qsq41qgihr', 'nngrqusumd6dikbvoqb7', 'ht325v2mpaqa5bfjtayh'],
+      stock: 2,
+    },
   ],
   [
     'DJI Mini 3 (Used, Like New)',
@@ -304,7 +425,10 @@ export const PRODUCT_DEFS: ProductDef[] = [
     720_000,
     ['used-drones', 'consumer-drones'],
     8,
-    { stock: 1 },
+    {
+      images: ['ht325v2mpaqa5bfjtayh', 'q14jdn6r00qsq41qgihr', 'nngrqusumd6dikbvoqb7'],
+      stock: 1,
+    },
   ],
   [
     'Intelligent Flight Battery (Enterprise)',
@@ -314,7 +438,10 @@ export const PRODUCT_DEFS: ProductDef[] = [
     450_000,
     ['batteries-and-chargers'],
     1,
-    { stock: 20 },
+    {
+      images: ['mseqse3axn8eujreozaa', 'dirnchbq2cmm58o527um', 'qsyc2vc7x2zplvpyxpus'],
+      stock: 20,
+    },
   ],
   [
     '100W Battery Charging Hub',
@@ -324,7 +451,10 @@ export const PRODUCT_DEFS: ProductDef[] = [
     120_000,
     ['batteries-and-chargers'],
     1,
-    { stock: 15 },
+    {
+      images: ['dxc4buwwqvixnd5moqeu', 'lqsawcaojq7ebeaekr4u', 'vrxzbkyb6xjct4mhvqjm'],
+      stock: 15,
+    },
   ],
   [
     'Low-Noise Propellers (Pair)',
@@ -334,7 +464,11 @@ export const PRODUCT_DEFS: ProductDef[] = [
     35_000,
     ['propellers'],
     1,
-    { deal: 10, stock: 40 },
+    {
+      images: ['ect9516j7o1hiux3ohb0', 'yy9keds500fjkydetliu', 'pygmicjr6puh8pcbdacz'],
+      deal: 10,
+      stock: 40,
+    },
   ],
   [
     'ND Filter Set (ND8/16/32/64)',
@@ -344,7 +478,10 @@ export const PRODUCT_DEFS: ProductDef[] = [
     85_000,
     ['nd-filters', 'gimbals-and-mounts'],
     1,
-    { stock: 18 },
+    {
+      images: ['yy9keds500fjkydetliu', 'ect9516j7o1hiux3ohb0', 'pygmicjr6puh8pcbdacz'],
+      stock: 18,
+    },
   ],
   [
     'Weatherproof Drone Backpack 25L',
@@ -354,7 +491,10 @@ export const PRODUCT_DEFS: ProductDef[] = [
     180_000,
     ['drone-cases-and-backpacks'],
     1,
-    { stock: 14 },
+    {
+      images: ['pmffnu81sobtoltwmfyx', 'fztduxvwvyygjpl1oyp0', 'jvsjzupkzxfqal1rxytz'],
+      stock: 14,
+    },
   ],
   [
     'Foldable Landing Pad 110cm',
@@ -364,7 +504,10 @@ export const PRODUCT_DEFS: ProductDef[] = [
     25_000,
     ['landing-pads', 'safety-equipment'],
     1,
-    { stock: 60 },
+    {
+      images: ['fokjubrkpvrg2trhmlb9', 'hyo2ejpundmqjua2twxq', 'pmffnu81sobtoltwmfyx'],
+      stock: 60,
+    },
   ],
   [
     'Anti-Collision Strobe Light',
@@ -374,7 +517,10 @@ export const PRODUCT_DEFS: ProductDef[] = [
     18_000,
     ['safety-equipment'],
     1,
-    { stock: 2 },
+    {
+      images: ['hyo2ejpundmqjua2twxq', 'fokjubrkpvrg2trhmlb9', 'pmffnu81sobtoltwmfyx'],
+      stock: 2,
+    },
   ],
   [
     'D-RTK 2 Mobile Station',
@@ -384,7 +530,10 @@ export const PRODUCT_DEFS: ProductDef[] = [
     1_100_000,
     ['rtk-systems', 'gps-rtk-accessories', 'mapping-equipment'],
     3,
-    { stock: 4 },
+    {
+      images: ['j9jv6v8dixbhbysj1bd9', 'vrxzbkyb6xjct4mhvqjm', 'w21q50je84sqyqjeqykb'],
+      stock: 4,
+    },
   ],
   [
     'Enterprise Drone Ground Control Station',
@@ -394,7 +543,10 @@ export const PRODUCT_DEFS: ProductDef[] = [
     2_400_000,
     ['rtk-systems', 'mapping-equipment'],
     3,
-    { stock: 5 },
+    {
+      images: ['kyowdm9cku7bchvg4brw', 'yqvcvovis6cklc86ymqq', 'yklw2ixpoqfiosu5tcyv'],
+      stock: 5,
+    },
   ],
   [
     'Aerial Survey GNSS Base Station',
@@ -404,7 +556,10 @@ export const PRODUCT_DEFS: ProductDef[] = [
     1_850_000,
     ['gps-rtk-accessories', 'mapping-equipment'],
     5,
-    { stock: 4 },
+    {
+      images: ['lqsawcaojq7ebeaekr4u', 'vrxzbkyb6xjct4mhvqjm', 'w21q50je84sqyqjeqykb'],
+      stock: 4,
+    },
   ],
   [
     'Drone LiDAR Mapping System',
@@ -414,7 +569,10 @@ export const PRODUCT_DEFS: ProductDef[] = [
     7_500_000,
     ['mapping-equipment', 'sensors'],
     3,
-    { stock: 2 },
+    {
+      images: ['m5stvko5pn3ekzmxokiy', 'ghb0eevhuedjfqullh2k', 'pixt1zzi5rnf9b7nbuff'],
+      stock: 2,
+    },
   ],
   [
     'Portable Drone Operations Console',
@@ -424,7 +582,10 @@ export const PRODUCT_DEFS: ProductDef[] = [
     980_000,
     ['mapping-equipment', 'controllers'],
     5,
-    { stock: 6 },
+    {
+      images: ['ehmamypiyvwulvgk9wjz', 'mwh7ennsunerr5ux0uh3', 'f3xpzkfqgr3odtnsz5bs'],
+      stock: 6,
+    },
   ],
   [
     'Zenmuse Thermal Payload (H20T)',
@@ -434,7 +595,10 @@ export const PRODUCT_DEFS: ProductDef[] = [
     9_800_000,
     ['payloads', 'thermal-cameras', 'sensors'],
     3,
-    { stock: 2 },
+    {
+      images: ['nauawjzwla97yi2pxuf3', 'swsmhl2026bd0t4xbcxk', 'jzd0ubtyujvc2mercmdt'],
+      stock: 2,
+    },
   ],
   [
     'Gimbal Camera Module (Spare)',
@@ -444,7 +608,10 @@ export const PRODUCT_DEFS: ProductDef[] = [
     380_000,
     ['spare-parts'],
     1,
-    { stock: 5 },
+    {
+      images: ['cty8a4eyukbi8n1qdbh4', 'fokjubrkpvrg2trhmlb9', 'hyo2ejpundmqjua2twxq'],
+      stock: 5,
+    },
   ],
   [
     'Rental: DJI Mavic 3 Enterprise',
@@ -454,7 +621,11 @@ export const PRODUCT_DEFS: ProductDef[] = [
     85_000,
     ['enterprise-drones', 'mapping-and-surveying-drones'],
     7,
-    { rent: [85_000, 480_000, 1_600_000, 1_500_000], stock: 3 },
+    {
+      images: ['pnpwnavk2rzuomo7caaj', 'qsyc2vc7x2zplvpyxpus', 'twqhgvy2dccqawbzhm6a'],
+      rent: [85_000, 480_000, 1_600_000, 1_500_000],
+      stock: 3,
+    },
   ],
   [
     'Rental: DJI Mini 4 Pro',
@@ -464,7 +635,11 @@ export const PRODUCT_DEFS: ProductDef[] = [
     25_000,
     ['consumer-drones'],
     7,
-    { rent: [25_000, 140_000, 450_000, 400_000], stock: 5 },
+    {
+      images: ['t7tjdzcvbgplr9fbrg1o', 'hyyfj9ovcqumvbhjaksc', 'ak89jiamemeoqmgwbs8q'],
+      rent: [25_000, 140_000, 450_000, 400_000],
+      stock: 5,
+    },
   ],
   [
     'Rental: DJI Air 3',
@@ -474,7 +649,11 @@ export const PRODUCT_DEFS: ProductDef[] = [
     35_000,
     ['photography-and-filmmaking-drones'],
     7,
-    { rent: [35_000, 200_000, 650_000, 600_000], stock: 4 },
+    {
+      images: ['l8j6arw4igw1ylvmnhhc', 'u1xblrxps0ubhxwwumja', 'pnpwnavk2rzuomo7caaj'],
+      rent: [35_000, 200_000, 650_000, 600_000],
+      stock: 4,
+    },
   ],
   [
     'Rental: DJI Agras T25 (per day)',
@@ -484,7 +663,11 @@ export const PRODUCT_DEFS: ProductDef[] = [
     120_000,
     ['agricultural-drones'],
     2,
-    { rent: [120_000, 700_000, 2_400_000, 2_000_000], stock: 2 },
+    {
+      images: ['adjatsqjujp16598anpt', 'twqhgvy2dccqawbzhm6a', 'c3zygnrc2lvn5k5nm1be'],
+      rent: [120_000, 700_000, 2_400_000, 2_000_000],
+      stock: 2,
+    },
   ],
   [
     'DJI Mini 3 Pro (New listing)',
@@ -494,7 +677,11 @@ export const PRODUCT_DEFS: ProductDef[] = [
     1_150_000,
     ['consumer-drones'],
     1,
-    { status: 'pending_review', stock: 6 },
+    {
+      images: ['qxdbo27afiw3gomlkn9r', 'sfvsjnb91dvmaunssrox', 'hyyfj9ovcqumvbhjaksc'],
+      status: 'pending_review',
+      stock: 6,
+    },
   ],
   [
     'Mavic 3 Pro (Unverified, too good to be true)',
@@ -504,7 +691,11 @@ export const PRODUCT_DEFS: ProductDef[] = [
     900_000,
     ['photography-and-filmmaking-drones'],
     8,
-    { status: 'flagged', stock: 1 },
+    {
+      images: ['vwsrc86t4byx10oejyx2', 'bnsmzvdkrsvnpi8mzbgl', 'cfwbmx7tdlju1s8na0w8'],
+      status: 'flagged',
+      stock: 1,
+    },
   ],
 ];
 
@@ -533,8 +724,10 @@ export function buildProducts(vendors: Vendor[], manufacturers: Manufacturer[]):
       id: makeId('prd', n),
       slug: slugify(title),
       title,
-      shortDescription: `${title} sold by ${vendor.name}, ${vendor.city}.`,
-      description: `<p>${title} from <strong>${vendor.name}</strong>. ${faker.lorem.sentences(2)}</p><ul><li>${condition === 'new' ? 'Brand new, sealed' : 'Inspected by the seller'}</li><li>Ships from ${vendor.city}</li><li>Covered by Mitdrone Buyer Protection</li></ul>`,
+      shortDescription: opts.shortDescription ?? `${title} sold by ${vendor.name}, ${vendor.city}.`,
+      description:
+        opts.description ??
+        `<p>${title} from <strong>${vendor.name}</strong>. ${faker.lorem.sentences(2)}</p><ul><li>${condition === 'new' ? 'Brand new, sealed' : 'Inspected by the seller'}</li><li>Ships from ${vendor.city}</li><li>Covered by Mitdrone Buyer Protection</li></ul>`,
       kind,
       listingType: opts.rent ? 'rent' : 'sale',
       condition,
@@ -543,7 +736,10 @@ export function buildProducts(vendors: Vendor[], manufacturers: Manufacturer[]):
       ...(manufacturerId ? { manufacturerId } : {}),
       brand,
       categoryIds: cats.map((slug) => `cat_${slug}`),
-      images: [
+      images: opts.images?.map((publicId, idx) => ({
+        url: toCloudinaryUrl(publicId),
+        alt: `${title} ${idx + 1}`,
+      })) ?? [
         { url: `/placeholders/${imageKind}-${tint}.svg`, alt: title },
         {
           url: `/placeholders/${imageKind}-${((i + 1) % 3) + 1}.svg`,
@@ -580,7 +776,7 @@ export function buildProducts(vendors: Vendor[], manufacturers: Manufacturer[]):
         },
       })),
       inventory,
-      specs: {
+      specs: opts.specs ?? {
         Brand: brand,
         Condition: condition.charAt(0).toUpperCase() + condition.slice(1),
         Warranty: condition === 'new' ? '12 months' : '3 months',

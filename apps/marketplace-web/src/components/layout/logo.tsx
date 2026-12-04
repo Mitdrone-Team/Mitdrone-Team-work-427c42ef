@@ -9,7 +9,7 @@ export function Logo({ className }: { className?: string }) {
       className={`inline-flex items-center gap-2 font-semibold tracking-tight ${className ?? ''}`}
     >
       <Image
-        src="/apple-touch-icon.png"
+        src="/MT Logo.png"
         alt=""
         width={50}
         height={50}
