@@ -304,7 +304,11 @@ export const sellerHandlers = [
         trackInventory: true,
         allowBackorder: false,
       },
-      specs: { Brand: input.brand, Condition: input.condition },
+      specs: {
+        Brand: input.brand,
+        Condition: input.condition,
+        ...(input.serialNumber ? { 'Serial number': input.serialNumber } : {}),
+      },
       tags: input.tags,
       rating: 0,
       reviewCount: 0,
@@ -326,8 +330,20 @@ export const sellerHandlers = [
     const { vendor } = requireVendor(ctx);
     const product = ownProduct(getDb(), vendor.id, ctx.params['id']);
     const input = await readBody(ctx.request, productFormSchema.partial());
-    const { priceMajor, compareAtPriceMajor, sku, quantity, lowStockThreshold, ...rest } = input;
+    const {
+      priceMajor,
+      compareAtPriceMajor,
+      sku,
+      quantity,
+      lowStockThreshold,
+      serialNumber,
+      ...rest
+    } = input;
     Object.assign(product, rest);
+    if (serialNumber !== undefined) {
+      if (serialNumber) product.specs['Serial number'] = serialNumber;
+      else delete product.specs['Serial number'];
+    }
     if (priceMajor !== undefined) product.price = makeMoney(priceMajor);
     if (compareAtPriceMajor !== undefined) product.compareAtPrice = makeMoney(compareAtPriceMajor);
     if (sku !== undefined) product.inventory.sku = sku;

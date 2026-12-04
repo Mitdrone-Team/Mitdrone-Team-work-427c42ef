@@ -100,6 +100,8 @@ export const productFormSchema = z.object({
   priceMajor: z.coerce.number().positive('Enter a price'),
   compareAtPriceMajor: z.coerce.number().positive().optional(),
   sku: z.string().min(2),
+  /** Drone serial number (optional; only meaningful for drones). */
+  serialNumber: z.string().max(120).optional(),
   quantity: z.coerce.number().int().min(0),
   lowStockThreshold: z.coerce.number().int().min(0).default(2),
   tags: z.array(z.string()).default([]),

@@ -217,6 +217,7 @@ function toFormValues(p?: Product): Input {
     priceMajor: p ? p.price.amount / 100 : undefined,
     compareAtPriceMajor: p?.compareAtPrice ? p.compareAtPrice.amount / 100 : undefined,
     sku: p?.inventory.sku ?? '',
+    serialNumber: p?.specs?.['Serial number'] ?? '',
     quantity: p?.inventory.quantity ?? 1,
     lowStockThreshold: p?.inventory.lowStockThreshold ?? 2,
     tags: p?.tags ?? [],
@@ -404,6 +405,15 @@ function Editor({ product }: { product?: Product }) {
                   options={CONDITIONS}
                 />
                 <TextField control={form.control} name="brand" label="Brand" />
+                {form.watch('kind') === 'drone' ? (
+                  <TextField
+                    control={form.control}
+                    name="serialNumber"
+                    label="Serial number"
+                    placeholder="e.g. SN-1581F4K"
+                    description="Manufacturer serial number for this drone (optional)."
+                  />
+                ) : null}
                 <CategoryField control={form.control} name="categoryIds" />
                 <TagsField control={form.control} name="tags" />
               </CardContent>
