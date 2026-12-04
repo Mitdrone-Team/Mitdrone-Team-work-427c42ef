@@ -1,7 +1,8 @@
 'use client';
 
-import { useAuth } from '@mitdrone/auth';
+import { useAuth } from '@mitrone/auth';
 import {
+  api,
   getErrorMessage,
   isApiError,
   isMockStripeKey,
@@ -10,9 +11,9 @@ import {
   useCartQuote,
   useConfirmCheckout,
   useCreatePaymentIntent,
-} from '@mitdrone/sdk';
-import { Button, EmptyState, RadioGroup, RadioGroupItem, Skeleton, cn } from '@mitdrone/ui';
-import { formatCurrency } from '@mitdrone/utils';
+} from '@mitrone/sdk';
+import { Button, EmptyState, RadioGroup, RadioGroupItem, Skeleton, cn } from '@mitrone/ui';
+import { formatCurrency } from '@mitrone/utils';
 import { ShoppingCart } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
@@ -20,16 +21,19 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
-import { OrderSummary } from '@/components/cart/order-summary';
-import { env } from '@/lib/env';
-import { useCartStore } from '@/stores/cart';
-import { useUiStore } from '@/stores/ui';
-
 import { AddressForm } from './address-form';
 import { MockCardForm } from './mock-card-form';
 
 import type { PaymentMethodInput } from './payment-types';
-import type { AddressInput } from '@mitdrone/types';
+import type { AddressInput } from '@mitrone/types';
+
+import { OrderSummary } from '@/components/cart/order-summary';
+import { env } from '@/lib/env';
+import { saveReferenceMapping } from '@/lib/paystack';
+import { useCartStore } from '@/stores/cart';
+import { useUiStore } from '@/stores/ui';
+
+
 
 // Stripe's JS is only downloaded when a real publishable key is configured.
 const StripeCardForm = dynamic(() => import('./stripe-card-form'), {
@@ -114,6 +118,12 @@ export function CheckoutFlow() {
       });
       useCartStore.getState().clear();
       useUiStore.getState().setCouponCode('');
+      if (env.NEXT_PUBLIC_PAYSTACK_ENABLED === 'true') {
+        const payment = await api.backend.orders.initializePayment(order.id);
+        saveReferenceMapping(payment.reference, order.id);
+        window.location.assign(payment.authorizationUrl);
+        return;
+      }
       router.replace(`/account/orders/${order.id}?placed=1`);
     } catch (e) {
       setError({

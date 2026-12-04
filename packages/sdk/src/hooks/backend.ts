@@ -1,9 +1,4 @@
-import {
-  keepPreviousData,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '../endpoints';
 import { generateIdempotencyKey } from '../idempotency';
@@ -20,9 +15,7 @@ export const useBackendCatalogOffers = (
     staleTime: 60_000,
   });
 
-export const useBackendCatalogProducts = (
-  query: { page?: number; limit?: number } = {},
-) =>
+export const useBackendCatalogProducts = (query: { page?: number; limit?: number } = {}) =>
   useQuery({
     queryKey: keys.backendCatalog('products', query),
     queryFn: () => api.backend.catalog.products(query),
@@ -42,9 +35,7 @@ export const useBackendOfferAvailability = (
   });
 
 /* ---------------------------------------------------------- organizations */
-export const useBackendOrganizations = (
-  query: { page?: number; limit?: number } = {},
-) =>
+export const useBackendOrganizations = (query: { page?: number; limit?: number } = {}) =>
   useQuery({
     queryKey: keys.backendOrganizations(query),
     queryFn: () => api.backend.organizations.list(query),
@@ -204,10 +195,7 @@ export const useBackendInventory = (
     enabled: Boolean(organizationId),
   });
 
-export const useBackendStock = (
-  organizationId: string,
-  offerId: string,
-) =>
+export const useBackendStock = (organizationId: string, offerId: string) =>
   useQuery({
     queryKey: keys.backendInventory(organizationId, 'stock', offerId),
     queryFn: () => api.backend.inventory.getStock(organizationId, offerId),
@@ -237,19 +225,13 @@ export const useBackendAdjustStock = (organizationId: string, offerId: string) =
   });
 };
 
-export const useBackendRentalTerms = (
-  organizationId: string,
-  offerId: string,
-) =>
+export const useBackendRentalTerms = (organizationId: string, offerId: string) =>
   useQuery({
     queryKey: keys.backendInventory(organizationId, 'rental-terms', offerId),
     queryFn: () => api.backend.inventory.getRentalTerms(organizationId, offerId),
   });
 
-export const useBackendConfigureRentalTerms = (
-  organizationId: string,
-  offerId: string,
-) => {
+export const useBackendConfigureRentalTerms = (organizationId: string, offerId: string) => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: Parameters<typeof api.backend.inventory.configureRentalTerms>[2]) =>
@@ -320,9 +302,7 @@ export const useBackendAssetCalendar = (
   });
 
 /* --------------------------------------------------------------- reservations */
-export const useBackendReservations = (
-  query: { page?: number; limit?: number } = {},
-) =>
+export const useBackendReservations = (query: { page?: number; limit?: number } = {}) =>
   useQuery({
     queryKey: keys.backendReservations(query),
     queryFn: () => api.backend.reservations.list(query),
@@ -345,11 +325,7 @@ export const useBackendCreateReservation = () => {
     }: {
       body: Parameters<typeof api.backend.reservations.create>[0];
       idempotencyKey?: string;
-    }) =>
-      api.backend.reservations.create(
-        body,
-        idempotencyKey ?? generateIdempotencyKey(),
-      ),
+    }) => api.backend.reservations.create(body, idempotencyKey ?? generateIdempotencyKey()),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.backendReservations() }),
   });
 };
@@ -358,8 +334,7 @@ export const useBackendReleaseReservation = (id: string) => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => api.backend.reservations.release(id),
-    onSuccess: () =>
-      qc.invalidateQueries({ queryKey: keys.backendReservations() }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.backendReservations() }),
   });
 };
 
@@ -371,9 +346,7 @@ export const useBackendCheckoutQuote = (id: string | undefined) =>
   });
 
 /* ------------------------------------------------------------------- orders */
-export const useBackendOrders = (
-  query: { page?: number; limit?: number } = {},
-) =>
+export const useBackendOrders = (query: { page?: number; limit?: number } = {}) =>
   useQuery({
     queryKey: keys.backendOrders(query),
     queryFn: () => api.backend.orders.list(query),
@@ -396,8 +369,7 @@ export const useBackendCreateOrder = () => {
     }: {
       body: Parameters<typeof api.backend.orders.create>[0];
       idempotencyKey?: string;
-    }) =>
-      api.backend.orders.create(body, idempotencyKey ?? generateIdempotencyKey()),
+    }) => api.backend.orders.create(body, idempotencyKey ?? generateIdempotencyKey()),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.backendOrders() }),
   });
 };
@@ -406,10 +378,26 @@ export const useBackendCancelOrder = (id: string) => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => api.backend.orders.cancel(id),
-    onSuccess: () =>
-      qc.invalidateQueries({ queryKey: keys.backendOrders() }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.backendOrders() }),
   });
 };
+
+export const useBackendOrderPayment = (id: string | undefined) =>
+  useQuery({
+    queryKey: keys.backendOrders('payment', id),
+    queryFn: () => api.backend.orders.getPayment(id!),
+    enabled: Boolean(id),
+  });
+
+export const useInitializeOrderPayment = (id: string) =>
+  useMutation({
+    mutationFn: () => api.backend.orders.initializePayment(id),
+  });
+
+export const useVerifyOrderPayment = (id: string) =>
+  useMutation({
+    mutationFn: () => api.backend.orders.verifyPayment(id),
+  });
 
 /* ------------------------------------------------------------------- health */
 export const useBackendHealthLive = () =>

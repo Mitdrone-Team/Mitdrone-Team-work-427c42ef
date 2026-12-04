@@ -31,11 +31,9 @@ export const backendRoutes = {
     applications: '/organizations/applications',
     serviceProviderApplications: '/organizations/service-provider-applications',
     application: (id: string) => `/organizations/${id}/application`,
-    serviceProviderApplication: (id: string) =>
-      `/organizations/${id}/service-provider-application`,
+    serviceProviderApplication: (id: string) => `/organizations/${id}/service-provider-application`,
     memberships: (id: string) => `/organizations/${id}/memberships`,
-    membership: (id: string, userId: string) =>
-      `/organizations/${id}/memberships/${userId}`,
+    membership: (id: string, userId: string) => `/organizations/${id}/memberships/${userId}`,
   },
   orgReview: {
     queue: '/admin/organizations',
@@ -48,12 +46,9 @@ export const backendRoutes = {
     availability: (offerId: string) => `/catalog/offers/${offerId}/availability`,
   },
   vendorOffers: {
-    list: (organizationId: string) =>
-      `/organizations/${organizationId}/offers`,
-    create: (organizationId: string) =>
-      `/organizations/${organizationId}/offers`,
-    detail: (organizationId: string, id: string) =>
-      `/organizations/${organizationId}/offers/${id}`,
+    list: (organizationId: string) => `/organizations/${organizationId}/offers`,
+    create: (organizationId: string) => `/organizations/${organizationId}/offers`,
+    detail: (organizationId: string, id: string) => `/organizations/${organizationId}/offers/${id}`,
     submit: (organizationId: string, id: string) =>
       `/organizations/${organizationId}/offers/${id}/submit`,
     archive: (organizationId: string, id: string) =>
@@ -66,10 +61,8 @@ export const backendRoutes = {
       `/organizations/${organizationId}/offers/${offerId}/stock/adjustments`,
     rentalTerms: (organizationId: string, offerId: string) =>
       `/organizations/${organizationId}/offers/${offerId}/rental-terms`,
-    assets: (organizationId: string) =>
-      `/organizations/${organizationId}/assets`,
-    asset: (organizationId: string, id: string) =>
-      `/organizations/${organizationId}/assets/${id}`,
+    assets: (organizationId: string) => `/organizations/${organizationId}/assets`,
+    asset: (organizationId: string, id: string) => `/organizations/${organizationId}/assets/${id}`,
     assetBlocks: (organizationId: string, id: string) =>
       `/organizations/${organizationId}/assets/${id}/blocks`,
     assetBlock: (organizationId: string, id: string, blockId: string) =>
@@ -95,6 +88,8 @@ export const backendRoutes = {
     create: '/orders',
     detail: (id: string) => `/orders/${id}`,
     cancel: (id: string) => `/orders/${id}/cancel`,
+    payment: (id: string) => `/orders/${id}/payment`,
+    paymentVerify: (id: string) => `/orders/${id}/payment/verify`,
   },
   health: {
     live: '/health/live',

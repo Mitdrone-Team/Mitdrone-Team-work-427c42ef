@@ -51,6 +51,8 @@ import {
   type VerifyEmailDto,
   type HealthLiveResponse,
   type RegistrationTermsResponse,
+  type InitializePaymentResponse,
+  type VerifyPaymentResponse,
 } from '@mitdrone/types';
 
 import type { ApiClient, RequestOptions } from '../client';
@@ -78,11 +80,9 @@ export const backendEndpoints = (c: ApiClient) => ({
   // against the OpenAPI component schemas.
   auth: {
     registrationTerms: () =>
-      c.request<RegistrationTermsResponse>(
-        'GET',
-        backendRoutes.auth.registrationTerms,
-        { auth: false },
-      ),
+      c.request<RegistrationTermsResponse>('GET', backendRoutes.auth.registrationTerms, {
+        auth: false,
+      }),
     register: (body: RegisterDto) =>
       c.request<unknown>('POST', backendRoutes.auth.register, {
         body,
@@ -114,10 +114,8 @@ export const backendEndpoints = (c: ApiClient) => ({
         auth: false,
       }),
     session: () => c.request<unknown>('GET', backendRoutes.auth.session),
-    logout: () =>
-      c.request<unknown>('POST', backendRoutes.auth.logout, { csrf: true }),
-    logoutAll: () =>
-      c.request<unknown>('POST', backendRoutes.auth.logoutAll),
+    logout: () => c.request<unknown>('POST', backendRoutes.auth.logout, { csrf: true }),
+    logoutAll: () => c.request<unknown>('POST', backendRoutes.auth.logoutAll),
     changePassword: (body: ChangePasswordDto) =>
       c.request<unknown>('POST', backendRoutes.auth.changePassword, {
         body,
@@ -130,53 +128,37 @@ export const backendEndpoints = (c: ApiClient) => ({
       c.request<unknown>('GET', backendRoutes.organizations.list, {
         query,
       }),
-    detail: (id: string) =>
-      c.request<unknown>('GET', backendRoutes.organizations.detail(id)),
+    detail: (id: string) => c.request<unknown>('GET', backendRoutes.organizations.detail(id)),
     apply: (body: ApplicationDto) =>
       c.request<unknown>('POST', backendRoutes.organizations.applications, {
         body,
       }),
     applyAsServiceProvider: (body: ServiceProviderApplicationDto) =>
-      c.request<unknown>(
-        'POST',
-        backendRoutes.organizations.serviceProviderApplications,
-        { body },
-      ),
+      c.request<unknown>('POST', backendRoutes.organizations.serviceProviderApplications, { body }),
     resubmitApplication: (id: string, body: ResubmitApplicationDto) =>
-      c.request<unknown>(
-        'PATCH',
-        backendRoutes.organizations.application(id),
-        { body },
-      ),
-    resubmitServiceProviderApplication: (
-      id: string,
-      body: ResubmitServiceProviderApplicationDto,
-    ) =>
-      c.request<unknown>(
-        'PATCH',
-        backendRoutes.organizations.serviceProviderApplication(id),
-        { body },
-      ),
+      c.request<unknown>('PATCH', backendRoutes.organizations.application(id), { body }),
+    resubmitServiceProviderApplication: (id: string, body: ResubmitServiceProviderApplicationDto) =>
+      c.request<unknown>('PATCH', backendRoutes.organizations.serviceProviderApplication(id), {
+        body,
+      }),
     addMember: (id: string, body: MemberDto) =>
       c.request<unknown>('POST', backendRoutes.organizations.memberships(id), {
         body,
       }),
     removeMember: (id: string, userId: string) =>
-      c.request<unknown>(
-        'DELETE',
-        backendRoutes.organizations.membership(id, userId),
-      ),
+      c.request<unknown>('DELETE', backendRoutes.organizations.membership(id, userId)),
   },
 
   /* ---------------------------------------------------------- org review (staff) */
   orgReview: {
-    queue: (query: {
-      page?: number;
-      limit?: number;
-      status?: string;
-      kind?: string;
-    } = {}) =>
-      c.request<unknown>('GET', backendRoutes.orgReview.queue, { query }),
+    queue: (
+      query: {
+        page?: number;
+        limit?: number;
+        status?: string;
+        kind?: string;
+      } = {},
+    ) => c.request<unknown>('GET', backendRoutes.orgReview.queue, { query }),
     review: (id: string, body: ApplicationReviewDto) =>
       c.request<unknown>('POST', backendRoutes.orgReview.review(id), {
         body,
@@ -191,23 +173,22 @@ export const backendEndpoints = (c: ApiClient) => ({
 
   /* ----------------------------------------------------------------- catalog */
   catalog: {
-    offers: (query: {
-      mode?: 'SALE' | 'RENTAL';
-      page?: number;
-      limit?: number;
-    } = {}) =>
-      c.request<unknown>('GET', backendRoutes.catalog.offers, { query }),
+    offers: (
+      query: {
+        mode?: 'SALE' | 'RENTAL';
+        page?: number;
+        limit?: number;
+      } = {},
+    ) => c.request<unknown>('GET', backendRoutes.catalog.offers, { query }),
     products: (query: { page?: number; limit?: number } = {}) =>
       c.request<unknown>('GET', backendRoutes.catalog.products, { query }),
-    availability: (offerId: string, query?: {
-      startsAt?: string;
-      endsAt?: string;
-    }) =>
-      c.request<unknown>(
-        'GET',
-        backendRoutes.catalog.availability(offerId),
-        { query },
-      ),
+    availability: (
+      offerId: string,
+      query?: {
+        startsAt?: string;
+        endsAt?: string;
+      },
+    ) => c.request<unknown>('GET', backendRoutes.catalog.availability(offerId), { query }),
   },
 
   /* ------------------------------------------------------------ vendor offers */
@@ -224,118 +205,73 @@ export const backendEndpoints = (c: ApiClient) => ({
         query,
       }),
     create: (organizationId: string, body: CreateOfferDto) =>
-      c.request<unknown>(
-        'POST',
-        backendRoutes.vendorOffers.create(organizationId),
-        { body, csrf: true },
-      ),
-    update: (
-      organizationId: string,
-      id: string,
-      body: UpdateOfferDto,
-    ) =>
-      c.request<unknown>(
-        'PATCH',
-        backendRoutes.vendorOffers.detail(organizationId, id),
-        { body, csrf: true },
-      ),
+      c.request<unknown>('POST', backendRoutes.vendorOffers.create(organizationId), {
+        body,
+        csrf: true,
+      }),
+    update: (organizationId: string, id: string, body: UpdateOfferDto) =>
+      c.request<unknown>('PATCH', backendRoutes.vendorOffers.detail(organizationId, id), {
+        body,
+        csrf: true,
+      }),
     submit: (organizationId: string, id: string, body: VersionDto) =>
-      c.request<unknown>(
-        'POST',
-        backendRoutes.vendorOffers.submit(organizationId, id),
-        { body, csrf: true },
-      ),
+      c.request<unknown>('POST', backendRoutes.vendorOffers.submit(organizationId, id), {
+        body,
+        csrf: true,
+      }),
     archive: (organizationId: string, id: string, body: VersionDto) =>
-      c.request<unknown>(
-        'POST',
-        backendRoutes.vendorOffers.archive(organizationId, id),
-        { body, csrf: true },
-      ),
+      c.request<unknown>('POST', backendRoutes.vendorOffers.archive(organizationId, id), {
+        body,
+        csrf: true,
+      }),
   },
 
   /* ------------------------------------------------------------------- inventory */
   inventory: {
-    initializeStock: (
-      organizationId: string,
-      offerId: string,
-      body: CreateStockDto,
-    ) =>
-      c.request<unknown>(
-        'POST',
-        backendRoutes.inventory.stock(organizationId, offerId),
-        { body, csrf: true },
-      ),
+    initializeStock: (organizationId: string, offerId: string, body: CreateStockDto) =>
+      c.request<unknown>('POST', backendRoutes.inventory.stock(organizationId, offerId), {
+        body,
+        csrf: true,
+      }),
     getStock: (organizationId: string, offerId: string) =>
-      c.request<unknown>(
-        'GET',
-        backendRoutes.inventory.stock(organizationId, offerId),
-      ),
-    adjustStock: (
-      organizationId: string,
-      offerId: string,
-      body: AdjustStockDto,
-    ) =>
+      c.request<unknown>('GET', backendRoutes.inventory.stock(organizationId, offerId)),
+    adjustStock: (organizationId: string, offerId: string, body: AdjustStockDto) =>
       c.request<unknown>(
         'POST',
         backendRoutes.inventory.stockAdjustments(organizationId, offerId),
         { body, csrf: true },
       ),
-    configureRentalTerms: (
-      organizationId: string,
-      offerId: string,
-      body: RentalTermsDto,
-    ) =>
-      c.request<unknown>(
-        'PUT',
-        backendRoutes.inventory.rentalTerms(organizationId, offerId),
-        { body, csrf: true },
-      ),
+    configureRentalTerms: (organizationId: string, offerId: string, body: RentalTermsDto) =>
+      c.request<unknown>('PUT', backendRoutes.inventory.rentalTerms(organizationId, offerId), {
+        body,
+        csrf: true,
+      }),
     getRentalTerms: (organizationId: string, offerId: string) =>
-      c.request<unknown>(
-        'GET',
-        backendRoutes.inventory.rentalTerms(organizationId, offerId),
-      ),
+      c.request<unknown>('GET', backendRoutes.inventory.rentalTerms(organizationId, offerId)),
     createAsset: (organizationId: string, body: CreateAssetDto) =>
-      c.request<unknown>(
-        'POST',
-        backendRoutes.inventory.assets(organizationId),
-        { body, csrf: true },
-      ),
-    listAssets: (organizationId: string, query?: {
-      page?: number;
-      limit?: number;
-      status?: string;
-    }) =>
-      c.request<unknown>(
-        'GET',
-        backendRoutes.inventory.assets(organizationId),
-        { query },
-      ),
-    updateAsset: (
+      c.request<unknown>('POST', backendRoutes.inventory.assets(organizationId), {
+        body,
+        csrf: true,
+      }),
+    listAssets: (
       organizationId: string,
-      id: string,
-      body: UpdateAssetDto,
-    ) =>
-      c.request<unknown>(
-        'PATCH',
-        backendRoutes.inventory.asset(organizationId, id),
-        { body, csrf: true },
-      ),
-    blockAsset: (
-      organizationId: string,
-      id: string,
-      body: BlockAssetDto,
-    ) =>
-      c.request<unknown>(
-        'POST',
-        backendRoutes.inventory.assetBlocks(organizationId, id),
-        { body, csrf: true },
-      ),
-    releaseBlock: (
-      organizationId: string,
-      id: string,
-      blockId: string,
-    ) =>
+      query?: {
+        page?: number;
+        limit?: number;
+        status?: string;
+      },
+    ) => c.request<unknown>('GET', backendRoutes.inventory.assets(organizationId), { query }),
+    updateAsset: (organizationId: string, id: string, body: UpdateAssetDto) =>
+      c.request<unknown>('PATCH', backendRoutes.inventory.asset(organizationId, id), {
+        body,
+        csrf: true,
+      }),
+    blockAsset: (organizationId: string, id: string, body: BlockAssetDto) =>
+      c.request<unknown>('POST', backendRoutes.inventory.assetBlocks(organizationId, id), {
+        body,
+        csrf: true,
+      }),
+    releaseBlock: (organizationId: string, id: string, blockId: string) =>
       c.request<unknown>(
         'DELETE',
         backendRoutes.inventory.assetBlock(organizationId, id, blockId),
@@ -346,11 +282,9 @@ export const backendEndpoints = (c: ApiClient) => ({
       id: string,
       query: { startsAt: string; endsAt: string },
     ) =>
-      c.request<unknown>(
-        'GET',
-        backendRoutes.inventory.assetCalendar(organizationId, id),
-        { query },
-      ),
+      c.request<unknown>('GET', backendRoutes.inventory.assetCalendar(organizationId, id), {
+        query,
+      }),
   },
 
   /* ------------------------------------------------------------ staff catalog */
@@ -360,11 +294,13 @@ export const backendEndpoints = (c: ApiClient) => ({
         body,
         csrf: true,
       }),
-    offerQueue: (query: {
-      page?: number;
-      limit?: number;
-      status?: string;
-    } = {}) =>
+    offerQueue: (
+      query: {
+        page?: number;
+        limit?: number;
+        status?: string;
+      } = {},
+    ) =>
       c.request<unknown>('GET', backendRoutes.staffCatalog.offerQueue, {
         query,
       }),
@@ -376,11 +312,10 @@ export const backendEndpoints = (c: ApiClient) => ({
     getCheckoutTerms: (offerId: string) =>
       c.request<unknown>('GET', backendRoutes.staffCatalog.checkoutTerms(offerId)),
     putCheckoutTerms: (offerId: string, body: CheckoutTermsDto) =>
-      c.request<unknown>(
-        'PUT',
-        backendRoutes.staffCatalog.checkoutTerms(offerId),
-        { body, csrf: true },
-      ),
+      c.request<unknown>('PUT', backendRoutes.staffCatalog.checkoutTerms(offerId), {
+        body,
+        csrf: true,
+      }),
   },
 
   /* --------------------------------------------------------------- reservations */
@@ -398,8 +333,7 @@ export const backendEndpoints = (c: ApiClient) => ({
             : { 'Idempotency-Key': generateIdempotencyKey() },
         ),
       ),
-    detail: (id: string) =>
-      c.request<unknown>('GET', backendRoutes.reservations.detail(id)),
+    detail: (id: string) => c.request<unknown>('GET', backendRoutes.reservations.detail(id)),
     release: (id: string) =>
       c.request<unknown>('POST', backendRoutes.reservations.release(id), { csrf: true }),
     checkoutQuote: (id: string) =>
@@ -424,16 +358,25 @@ export const backendEndpoints = (c: ApiClient) => ({
     detail: (id: string) => c.request<unknown>('GET', backendRoutes.orders.detail(id)),
     cancel: (id: string) =>
       c.request<unknown>('POST', backendRoutes.orders.cancel(id), { csrf: true }),
+    initializePayment: (id: string) =>
+      c.request<InitializePaymentResponse>('POST', backendRoutes.orders.payment(id), {
+        csrf: true,
+      }),
+    verifyPayment: (id: string) =>
+      c.request<VerifyPaymentResponse>('POST', backendRoutes.orders.paymentVerify(id), {
+        csrf: true,
+      }),
+    getPayment: (id: string) =>
+      c.request<VerifyPaymentResponse>('GET', backendRoutes.orders.payment(id)),
   },
 
   /* ------------------------------------------------------------------- health */
   health: {
     live: () =>
-      c.request<HealthLiveResponse>(
-        'GET',
-        backendRoutes.health.live,
-        { auth: false, baseUrlOverride: c.baseUrl.replace(/\/api\/v1$/, '') },
-      ),
+      c.request<HealthLiveResponse>('GET', backendRoutes.health.live, {
+        auth: false,
+        baseUrlOverride: c.baseUrl.replace(/\/api\/v1$/, ''),
+      }),
     ready: () =>
       c.request<unknown>('GET', backendRoutes.health.ready, {
         auth: false,

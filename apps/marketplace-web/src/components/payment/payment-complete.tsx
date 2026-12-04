@@ -1,0 +1,217 @@
+'use client';
+
+import { useAuth } from '@mitrone/auth';
+import { api, isApiError } from '@mitrone/sdk';
+import { Button } from '@mitrone/ui';
+import { formatCurrency } from '@mitrone/utils';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+import type { CurrencyCode, VerifyPaymentResponse } from '@mitrone/types';
+
+import { lookupOrderId } from '@/lib/paystack';
+
+
+type Phase =
+  'checking' | 'mapping-missing' | 'signin-required' | 'succeeded' | 'pending' | 'review' | 'error';
+
+interface CheckError {
+  status: number;
+  message: string;
+  retryable: boolean;
+}
+
+const TRANSIENT = new Set([0, 429, 500, 502, 503, 504]);
+
+function formatAmount(payment: VerifyPaymentResponse): string {
+  const minor = Number(payment.amountMinor);
+  if (!Number.isFinite(minor)) return payment.amountMinor;
+  return formatCurrency(minor, payment.currency as CurrencyCode);
+}
+
+export function PaymentComplete() {
+  const params = useSearchParams();
+  const reference = params.get('reference');
+  const { restore } = useAuth();
+
+  const [phase, setPhase] = useState<Phase>('checking');
+  const [payment, setPayment] = useState<VerifyPaymentResponse>();
+  const [error, setError] = useState<CheckError>();
+  const running = useRef(false);
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const runCheck = useCallback(
+    async (ref: string | null) => {
+      if (running.current) return;
+      running.current = true;
+      setPhase('checking');
+      setError(undefined);
+      try {
+        const orderId = lookupOrderId(ref);
+        if (!orderId) {
+          setPhase('mapping-missing');
+          return;
+        }
+        // Restore the cookie-backed session and obtain the CSRF token.
+        await restore();
+        const result = await api.backend.orders.verifyPayment(orderId);
+        setPayment(result);
+        if (result.status === 'SUCCEEDED') setPhase('succeeded');
+        else if (result.status === 'REVIEW_REQUIRED') setPhase('review');
+        else setPhase('pending');
+      } catch (e) {
+        const status = isApiError(e) ? e.status : 0;
+        if (status === 401) {
+          setPhase('signin-required');
+          return;
+        }
+        const message = isApiError(e)
+          ? e.message
+          : 'Unable to verify payment. Check your connection and try again.';
+        const retryable = TRANSIENT.has(status);
+        setError({ status, message, retryable });
+        setPhase('error');
+        if (retryable) {
+          retryTimer.current = setTimeout(() => void runCheck(ref), 5000);
+        }
+      } finally {
+        running.current = false;
+      }
+    },
+    [restore],
+  );
+
+  useEffect(() => {
+    void runCheck(reference);
+    return () => {
+      if (retryTimer.current) clearTimeout(retryTimer.current);
+    };
+    // reference is stable for the lifetime of the page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reference]);
+
+  const orderId = lookupOrderId(reference);
+  const signInHref = `/login?next=${encodeURIComponent(
+    `/payment/complete${reference ? `?reference=${encodeURIComponent(reference)}` : ''}`,
+  )}`;
+
+  return (
+    <main
+      id="main"
+      className="bg-background flex min-h-screen items-center justify-center px-4 py-10"
+    >
+      <div className="bg-card shadow-card w-full max-w-md space-y-6 rounded-2xl border p-6 sm:p-8">
+        {phase === 'checking' ? (
+          <div className="space-y-3" role="status" aria-live="polite">
+            <h1 className="text-xl font-semibold tracking-tight">Checking your payment…</h1>
+            <p className="text-muted-foreground text-sm">
+              Please wait while we confirm your payment with the provider.
+            </p>
+          </div>
+        ) : null}
+
+        {phase === 'mapping-missing' ? (
+          <div className="space-y-4">
+            <h1 className="text-xl font-semibold tracking-tight">
+              We couldn&apos;t match this payment
+            </h1>
+            <p className="text-muted-foreground text-sm">
+              The reference in this link isn&apos;t associated with an order in this browser. You
+              can find the order in your history and check its payment there.
+            </p>
+            <Button asChild className="w-full">
+              <Link href="/account/orders">Go to order history</Link>
+            </Button>
+          </div>
+        ) : null}
+
+        {phase === 'signin-required' ? (
+          <div className="space-y-4">
+            <h1 className="text-xl font-semibold tracking-tight">Sign in to check your payment</h1>
+            <p className="text-muted-foreground text-sm">
+              Your session has expired. Sign in again and we&apos;ll resume checking this order.
+            </p>
+            <Button asChild className="w-full">
+              <Link href={signInHref}>Sign in</Link>
+            </Button>
+          </div>
+        ) : null}
+
+        {phase === 'succeeded' && payment ? (
+          <div className="space-y-4">
+            <h1 className="text-xl font-semibold tracking-tight">Payment confirmed</h1>
+            <p className="text-muted-foreground text-sm">
+              We received your payment of {formatAmount(payment)}. Your order is confirmed.
+            </p>
+            <Button asChild className="w-full">
+              <Link href={`/account/orders/${payment.orderId}`}>View your order</Link>
+            </Button>
+          </div>
+        ) : null}
+
+        {phase === 'pending' && payment ? (
+          <div className="space-y-4">
+            <h1 className="text-xl font-semibold tracking-tight">Payment not yet confirmed</h1>
+            <p className="text-muted-foreground text-sm">
+              We haven&apos;t confirmed this payment yet. It may still be processing, or the
+              checkout may have been abandoned.
+            </p>
+            <Button variant="outline" className="w-full" onClick={() => void runCheck(reference)}>
+              Check again
+            </Button>
+            {orderId ? (
+              <Button asChild variant="link" className="w-full">
+                <Link href={`/account/orders/${orderId}`}>View order</Link>
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+
+        {phase === 'review' ? (
+          <div className="space-y-4">
+            <h1 className="text-xl font-semibold tracking-tight">Payment requires review</h1>
+            <p className="text-muted-foreground text-sm">
+              This payment needs to be reviewed by our team before it can be confirmed.
+            </p>
+            {orderId ? (
+              <Button asChild variant="outline" className="w-full">
+                <Link href={`/account/orders/${orderId}`}>View order</Link>
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+
+        {phase === 'error' && error ? (
+          <div className="space-y-4">
+            <h1 className="text-xl font-semibold tracking-tight">
+              {error.status === 404
+                ? 'Order not found'
+                : error.status === 409
+                  ? 'Payment verification conflict'
+                  : error.status === 403
+                    ? 'Unable to verify payment'
+                    : 'Unable to verify payment'}
+            </h1>
+            <p className="text-muted-foreground text-sm">{error.message}</p>
+            {error.status === 409 && orderId ? (
+              <Button asChild variant="outline" className="w-full">
+                <Link href={`/account/orders/${orderId}`}>Refresh order details</Link>
+              </Button>
+            ) : null}
+            {error.retryable || error.status === 409 ? (
+              <Button variant="outline" className="w-full" onClick={() => void runCheck(reference)}>
+                Check again
+              </Button>
+            ) : null}
+            {orderId ? (
+              <Button asChild variant="link" className="w-full">
+                <Link href="/account/orders">Go to order history</Link>
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    </main>
+  );
+}
