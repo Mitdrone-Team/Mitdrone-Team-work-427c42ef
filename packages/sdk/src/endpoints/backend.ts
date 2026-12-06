@@ -55,6 +55,8 @@ import {
   type VerifyPaymentResponse,
 } from '@mitdrone/types';
 
+import { idempotencyHeaders } from '../idempotency';
+
 import type { ApiClient, RequestOptions } from '../client';
 
 /**
@@ -328,9 +330,7 @@ export const backendEndpoints = (c: ApiClient) => ({
         backendRoutes.reservations.create,
         withHeaders(
           { body, csrf: true },
-          idempotencyKey
-            ? { 'Idempotency-Key': idempotencyKey }
-            : { 'Idempotency-Key': generateIdempotencyKey() },
+          idempotencyHeaders(idempotencyKey ?? generateIdempotencyKey()),
         ),
       ),
     detail: (id: string) => c.request<unknown>('GET', backendRoutes.reservations.detail(id)),
@@ -350,9 +350,7 @@ export const backendEndpoints = (c: ApiClient) => ({
         backendRoutes.orders.create,
         withHeaders(
           { body, csrf: true },
-          idempotencyKey
-            ? { 'Idempotency-Key': idempotencyKey }
-            : { 'Idempotency-Key': generateIdempotencyKey() },
+          idempotencyHeaders(idempotencyKey ?? generateIdempotencyKey()),
         ),
       ),
     detail: (id: string) => c.request<unknown>('GET', backendRoutes.orders.detail(id)),
@@ -368,6 +366,17 @@ export const backendEndpoints = (c: ApiClient) => ({
       }),
     getPayment: (id: string) =>
       c.request<VerifyPaymentResponse>('GET', backendRoutes.orders.payment(id)),
+  },
+
+  /* ------------------------------------------------------------------- payments */
+  payments: {
+    paystackWebhook: () =>
+      c.request<unknown>('POST', backendRoutes.payments.paystackWebhook, {
+        auth: false,
+        csrf: false,
+      }),
+    staffReviews: (query: { page?: number; limit?: number } = {}) =>
+      c.request<unknown>('GET', backendRoutes.payments.staffReviews, { query }),
   },
 
   /* ------------------------------------------------------------------- health */

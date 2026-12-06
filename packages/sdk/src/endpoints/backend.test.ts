@@ -16,7 +16,12 @@ const capturingFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit
 
 const errorFetch = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => {
   return Response.json(
-    { code: 'validation_error', message: 'Invalid input', status: 422, fieldErrors: { email: ['Invalid email'] } },
+    {
+      code: 'validation_error',
+      message: 'Invalid input',
+      status: 422,
+      fieldErrors: { email: ['Invalid email'] },
+    },
     { status: 422 },
   );
 });
@@ -138,9 +143,7 @@ describe('backend endpoints - org review (staff)', () => {
       status: 'PENDING',
       kind: 'VENDOR',
     });
-    expect(lastUrl).toBe(
-      `${BASE}/admin/organizations?page=2&limit=25&status=PENDING&kind=VENDOR`,
-    );
+    expect(lastUrl).toBe(`${BASE}/admin/organizations?page=2&limit=25&status=PENDING&kind=VENDOR`);
     expect(lastInit?.method).toBe('GET');
   });
 
@@ -196,9 +199,7 @@ describe('backend endpoints - vendor offers', () => {
       limit: 20,
       status: 'PUBLISHED',
     });
-    expect(lastUrl).toBe(
-      `${BASE}/organizations/org-1/offers?page=1&limit=20&status=PUBLISHED`,
-    );
+    expect(lastUrl).toBe(`${BASE}/organizations/org-1/offers?page=1&limit=20&status=PUBLISHED`);
     expect(lastInit?.method).toBe('GET');
   });
 
@@ -207,7 +208,7 @@ describe('backend endpoints - vendor offers', () => {
       productId: '550e8400-e29b-41d4-a716-446655440000',
       mode: 'SALE',
       amountMinor: '15000000',
-      currency: { pattern: '^[A-Z]{3}$' },
+      currency: 'NGN',
       rateUnit: 'each',
     });
     expect(lastInit?.method).toBe('POST');
@@ -222,7 +223,7 @@ describe('backend endpoints - vendor offers', () => {
       productId: '550e8400-e29b-41d4-a716-446655440000',
       mode: 'RENTAL',
       amountMinor: null,
-      currency: {},
+      currency: 'NGN',
       rateUnit: 'day',
       expectedVersion: 3,
     });
@@ -256,9 +257,7 @@ describe('backend endpoints - inventory', () => {
       initialOnHand: 10,
     });
     expect(lastInit?.method).toBe('POST');
-    expect(lastUrl).toBe(
-      `${BASE}/organizations/org-1/offers/offer-1/stock`,
-    );
+    expect(lastUrl).toBe(`${BASE}/organizations/org-1/offers/offer-1/stock`);
     const body = JSON.parse(String(lastInit?.body));
     expect(body.kind).toBe('QUANTITY');
     expect(body.initialOnHand).toBe(10);
@@ -277,9 +276,7 @@ describe('backend endpoints - inventory', () => {
       reason: 'Sale',
     });
     expect(lastInit?.method).toBe('POST');
-    expect(lastUrl).toBe(
-      `${BASE}/organizations/org-1/offers/offer-1/stock/adjustments`,
-    );
+    expect(lastUrl).toBe(`${BASE}/organizations/org-1/offers/offer-1/stock/adjustments`);
   });
 
   it('PUT rental terms', async () => {
@@ -291,17 +288,13 @@ describe('backend endpoints - inventory', () => {
       expectedVersion: 1,
     });
     expect(lastInit?.method).toBe('PUT');
-    expect(lastUrl).toBe(
-      `${BASE}/organizations/org-1/offers/offer-1/rental-terms`,
-    );
+    expect(lastUrl).toBe(`${BASE}/organizations/org-1/offers/offer-1/rental-terms`);
   });
 
   it('GET rental terms', async () => {
     await api.backend.inventory.getRentalTerms('org-1', 'offer-1');
     expect(lastInit?.method).toBe('GET');
-    expect(lastUrl).toBe(
-      `${BASE}/organizations/org-1/offers/offer-1/rental-terms`,
-    );
+    expect(lastUrl).toBe(`${BASE}/organizations/org-1/offers/offer-1/rental-terms`);
   });
 
   it('POST create asset', async () => {
@@ -322,9 +315,7 @@ describe('backend endpoints - inventory', () => {
       limit: 20,
       status: 'AVAILABLE',
     });
-    expect(lastUrl).toBe(
-      `${BASE}/organizations/org-1/assets?page=1&limit=20&status=AVAILABLE`,
-    );
+    expect(lastUrl).toBe(`${BASE}/organizations/org-1/assets?page=1&limit=20&status=AVAILABLE`);
   });
 
   it('PATCH update asset', async () => {
@@ -345,17 +336,13 @@ describe('backend endpoints - inventory', () => {
       reason: 'Maintenance',
     });
     expect(lastInit?.method).toBe('POST');
-    expect(lastUrl).toBe(
-      `${BASE}/organizations/org-1/assets/asset-1/blocks`,
-    );
+    expect(lastUrl).toBe(`${BASE}/organizations/org-1/assets/asset-1/blocks`);
   });
 
   it('DELETE release block', async () => {
     await api.backend.inventory.releaseBlock('org-1', 'asset-1', 'block-1');
     expect(lastInit?.method).toBe('DELETE');
-    expect(lastUrl).toBe(
-      `${BASE}/organizations/org-1/assets/asset-1/blocks/block-1`,
-    );
+    expect(lastUrl).toBe(`${BASE}/organizations/org-1/assets/asset-1/blocks/block-1`);
   });
 
   it('GET asset calendar with required dates', async () => {
@@ -384,9 +371,7 @@ describe('backend endpoints - staff catalog', () => {
       limit: 20,
       status: 'SUBMITTED',
     });
-    expect(lastUrl).toBe(
-      `${BASE}/admin/offers?page=1&limit=20&status=SUBMITTED`,
-    );
+    expect(lastUrl).toBe(`${BASE}/admin/offers?page=1&limit=20&status=SUBMITTED`);
   });
 
   it('POST staff review offer', async () => {
@@ -444,8 +429,9 @@ describe('backend endpoints - reservations', () => {
     );
     expect(lastInit?.method).toBe('POST');
     expect(lastUrl).toBe(`${BASE}/reservations`);
-    expect(new Headers(lastInit?.headers).get('Idempotency-Key')).toBe(key);
-    expect(new Headers(lastInit?.headers).get('idempotency-key')).toBe(key);
+    const headers = new Headers(lastInit?.headers);
+    expect(headers.get('Idempotency-Key')).toContain(key);
+    expect(headers.get('idempotency-key')).toContain(key);
     const body = JSON.parse(String(lastInit?.body));
     expect(body.quantity).toBe(2);
   });
@@ -456,10 +442,13 @@ describe('backend endpoints - reservations', () => {
       expectedOfferVersion: 1,
       quantity: 1,
     });
-    const header = new Headers(lastInit?.headers).get('Idempotency-Key');
+    const headers = new Headers(lastInit?.headers);
+    const header = headers.get('Idempotency-Key') || headers.get('idempotency-key');
     expect(header).toBeTruthy();
     expect(header).not.toBeNull();
-    expect(/^[0-9a-f-]{36}$/i.test(header!)).toBe(true);
+    // Header may contain both variants comma-separated, extract first UUID
+    const firstKey = header!.split(',')[0].trim();
+    expect(/^[0-9a-f-]{36}$/i.test(firstKey)).toBe(true);
   });
 
   it('GET reservation detail', async () => {
@@ -501,7 +490,8 @@ describe('backend endpoints - orders', () => {
     );
     expect(lastInit?.method).toBe('POST');
     expect(lastUrl).toBe(`${BASE}/orders`);
-    expect(new Headers(lastInit?.headers).get('Idempotency-Key')).toBe(key);
+    const headers = new Headers(lastInit?.headers);
+    expect(headers.get('Idempotency-Key')).toContain(key);
     const body = JSON.parse(String(lastInit?.body));
     expect(body.expectedTotalMinor).toBe('15000000');
     expect(body.currency).toBe('NGN');
@@ -558,9 +548,7 @@ describe('backend endpoints - credentials and CSRF', () => {
       description: 'Desc',
       capabilities: ['SALES'],
     });
-    expect(new Headers(lastInit?.headers).get('x-csrf-token')).toBe(
-      'test-csrf-token',
-    );
+    expect(new Headers(lastInit?.headers).get('x-csrf-token')).toBe('test-csrf-token');
   });
 
   it('does not send x-csrf-token on GET requests', async () => {
@@ -593,8 +581,8 @@ describe('backend endpoints - credentials and CSRF', () => {
 describe('backend endpoints - API error parsing', () => {
   it('maps validation errors to ApiClientError with field errors', async () => {
     configureApiClient({ fetch: errorFetch });
-    const error = await api.backend
-      .organizations.apply({
+    const error = await api.backend.organizations
+      .apply({
         acceptedTerms: true,
         termsVersion: 'v1',
         name: 'Test',

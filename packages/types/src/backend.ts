@@ -19,40 +19,19 @@ import { z } from 'zod';
 export const OfferMode = ['SALE', 'RENTAL'] as const;
 export type OfferMode = (typeof OfferMode)[number];
 
-export const OfferStatus = [
-  'DRAFT',
-  'SUBMITTED',
-  'REJECTED',
-  'PUBLISHED',
-  'ARCHIVED',
-] as const;
+export const OfferStatus = ['DRAFT', 'SUBMITTED', 'REJECTED', 'PUBLISHED', 'ARCHIVED'] as const;
 export type OfferStatus = (typeof OfferStatus)[number];
 
-export const AssetStatus = [
-  'AVAILABLE',
-  'MAINTENANCE',
-  'LOST',
-  'RETIRED',
-  'SOLD',
-] as const;
+export const AssetStatus = ['AVAILABLE', 'MAINTENANCE', 'LOST', 'RETIRED', 'SOLD'] as const;
 export type AssetStatus = (typeof AssetStatus)[number];
 
 export const StockKind = ['QUANTITY', 'SERIALIZED'] as const;
 export type StockKind = (typeof StockKind)[number];
 
-export const MembershipRole = [
-  'CATALOG',
-  'FULFILMENT',
-  'COORDINATOR',
-  'FINANCE',
-] as const;
+export const MembershipRole = ['CATALOG', 'FULFILMENT', 'COORDINATOR', 'FINANCE'] as const;
 export type MembershipRole = (typeof MembershipRole)[number];
 
-export const ApplicationDecision = [
-  'APPROVE',
-  'REJECT',
-  'REQUEST_MORE_INFORMATION',
-] as const;
+export const ApplicationDecision = ['APPROVE', 'REJECT', 'REQUEST_MORE_INFORMATION'] as const;
 export type ApplicationDecision = (typeof ApplicationDecision)[number];
 
 export const ReviewDecision = ['APPROVE', 'REJECT'] as const;
@@ -115,9 +94,7 @@ export const RegistrationTermsResponseSchema = z.object({
   vendor: z.string(),
   serviceProvider: z.string(),
 });
-export type RegistrationTermsResponse = z.infer<
-  typeof RegistrationTermsResponseSchema
->;
+export type RegistrationTermsResponse = z.infer<typeof RegistrationTermsResponseSchema>;
 
 export const LoginDtoSchema = z.object({
   email: z.string().email().max(254),
@@ -184,9 +161,7 @@ export const ServiceProviderApplicationDtoSchema = z.object({
   certificationsOrLicences: z.string(),
   portfolio: z.string(),
 });
-export type ServiceProviderApplicationDto = z.infer<
-  typeof ServiceProviderApplicationDtoSchema
->;
+export type ServiceProviderApplicationDto = z.infer<typeof ServiceProviderApplicationDtoSchema>;
 
 export const ResubmitApplicationDtoSchema = ApplicationDtoSchema.extend({
   expectedVersion: z.number().int().min(1).max(2147483647),
@@ -234,7 +209,10 @@ export const CreateOfferDtoSchema = z.object({
   productId: z.string().uuid(),
   mode: z.enum(OfferMode),
   amountMinor: z.string().nullable().optional(),
-  currency: z.object({}).default({}), // schema: { default: "NGN", pattern: "^[A-Z]{3}$" }
+  currency: z
+    .string()
+    .regex(/^[A-Z]{3}$/)
+    .default('NGN'),
   rateUnit: z.string(),
 });
 export type CreateOfferDto = z.infer<typeof CreateOfferDtoSchema>;
@@ -243,7 +221,10 @@ export const UpdateOfferDtoSchema = z.object({
   productId: z.string().uuid(),
   mode: z.enum(OfferMode),
   amountMinor: z.string().nullable().optional(),
-  currency: z.object({}).default({}),
+  currency: z
+    .string()
+    .regex(/^[A-Z]{3}$/)
+    .default('NGN'),
   rateUnit: z.string(),
   expectedVersion: z.number().int().min(1).max(2147483647),
 });
@@ -293,7 +274,7 @@ export const RentalTermsDtoSchema = z.object({
   returnBufferMinutes: z.number().min(0).max(10080),
   minimumDurationMinutes: z.number().min(1).max(525600),
   maximumDurationMinutes: z.number().min(1).max(525600),
-  expectedVersion: z.number().min(1).max(2147483647),
+  expectedVersion: z.number().min(1).max(2147483647).optional(),
 });
 export type RentalTermsDto = z.infer<typeof RentalTermsDtoSchema>;
 

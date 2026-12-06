@@ -91,6 +91,10 @@ export const backendRoutes = {
     payment: (id: string) => `/orders/${id}/payment`,
     paymentVerify: (id: string) => `/orders/${id}/payment/verify`,
   },
+  payments: {
+    paystackWebhook: '/payments/paystack/webhook',
+    staffReviews: '/staff/payments/reviews',
+  },
   health: {
     live: '/health/live',
     ready: '/health/ready',
