@@ -61,6 +61,7 @@ export interface Product extends Timestamps {
   vendorId: ID;
   manufacturerId?: ID;
   brand: string;
+  serialNumber?: string;
   categoryIds: ID[];
   images: ProductImage[];
   price: Money;

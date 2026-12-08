@@ -13,6 +13,7 @@ import { env } from '@/lib/env';
 export const metadata: Metadata = {
   metadataBase: new URL(env.NEXT_PUBLIC_APP_URL),
   title: { default: 'Mitdrone | Secure Drone Marketplace', template: '%s | Mitdrone' },
+  icons: { icon: '/icon.png', apple: '/icon.png' },
   description:
     'Buy, sell, rent and discover verified drones, equipment and drone services in Nigeria and across Africa.',
   openGraph: {

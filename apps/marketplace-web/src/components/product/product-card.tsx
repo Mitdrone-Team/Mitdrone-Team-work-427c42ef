@@ -3,12 +3,15 @@ import { BadgeCheck } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 
+
 import { AddToCartButton } from './add-to-cart-button';
 import { Price } from './price';
 import { RatingStars } from './rating-stars';
 import { WishlistButton } from './wishlist-button';
 
 import type { Product } from '@mitdrone/types';
+
+import { getProductImages } from '@/data/drone-image-catalog';
 
 export function ProductCard({
   product,
@@ -18,7 +21,6 @@ export function ProductCard({
   priority?: boolean;
 }) {
   const href = `/products/${product.slug}`;
-  const image = product.images[0];
   const isRental = product.listingType === 'rent';
   const hasDeal = product.compareAtPrice && product.compareAtPrice.amount > product.price.amount;
   const rentalCompareAt = product.rental
@@ -28,6 +30,11 @@ export function ProductCard({
     product.inventory.quantity > 0 &&
     product.inventory.quantity <= product.inventory.lowStockThreshold;
 
+  const { primary: primaryImageUrl } = getProductImages({
+    slug: product.slug,
+    fallback: product.images,
+  });
+
   return (
     <article className="bg-card shadow-soft hover:shadow-card group relative flex h-full w-full min-w-0 flex-col overflow-hidden rounded-xl border transition-shadow">
       <Link
@@ -36,9 +43,9 @@ export function ProductCard({
         aria-hidden="true"
         className="bg-muted relative block aspect-[4/5] overflow-hidden"
       >
-        {image ? (
+        {primaryImageUrl ? (
           <Image
-            src={image.url}
+            src={primaryImageUrl}
             alt=""
             fill
             priority={priority}
