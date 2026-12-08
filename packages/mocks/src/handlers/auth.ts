@@ -72,11 +72,13 @@ export const authHandlers = [
   }),
 
   route('post', routes.auth.verifyEmail, async ({ request }) => {
-    const { password } = await readBody(request, verifyEmailSchema);
+    const { email, code } = await readBody(request, verifyEmailSchema);
     const user = getDb().users.find(
-      (candidate) => !candidate.emailVerified && passwordFor(candidate.email) === password,
+      (candidate) =>
+        candidate.email.toLowerCase() === email.toLowerCase() && !candidate.emailVerified,
     );
-    if (!user) throw new ApiError(400, 'invalid_verification_token', 'Invalid verification token');
+    if (!user || code !== '123456')
+      throw new ApiError(400, 'invalid_verification_token', 'Invalid verification token');
     user.emailVerified = true;
     return undefined;
   }),

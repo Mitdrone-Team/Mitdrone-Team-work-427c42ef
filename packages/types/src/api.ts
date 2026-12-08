@@ -35,7 +35,7 @@ export const registerSchema = z
     termsVersion: z.string().min(1),
     fullName: z.string().min(2, 'Enter your full name'),
     phone: z.string().min(1, 'Enter your phone number'),
-    password: z.string().min(15, 'Password must be at least 15 characters').max(128),
+    password: z.string().min(8, 'Password must be at least 8 characters').max(128),
     confirmPassword: z.string().max(128),
     displayName: z.string().optional(),
   })
@@ -52,8 +52,8 @@ export interface RegistrationTerms {
 }
 
 export const verifyEmailSchema = z.object({
-  token: z.string().length(43),
-  password: z.string().min(1, 'Enter the password used at registration').max(128),
+  email: z.string().email('Enter a valid email address').max(254),
+  code: z.string().regex(/^[0-9]{6}$/, 'Enter the 6-digit code from your email'),
 });
 export type VerifyEmailRequest = z.infer<typeof verifyEmailSchema>;
 

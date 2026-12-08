@@ -33,9 +33,10 @@ type PasswordResetFormInput = z.input<typeof passwordResetFormSchema>;
 export function VerifyEmailForm() {
   const [verified, setVerified] = useState(false);
   const [resending, setResending] = useState(false);
+  const [codeDigits, setCodeDigits] = useState<string[]>(Array(6).fill(''));
   const form = useForm<VerificationFormInput>({
     resolver: zodResolver(verificationFormSchema),
-    defaultValues: { email: '', token: '', password: '' },
+    defaultValues: { email: '', code: '' },
   });
 
   if (verified) {
@@ -57,7 +58,7 @@ export function VerifyEmailForm() {
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">Verify your email</h1>
         <p className="text-muted-foreground text-sm">
-          Enter the verification token from your email and the password you chose at registration.
+          Enter the 6-digit code from your email to verify your account.
         </p>
       </div>
       <Form {...form}>
@@ -67,8 +68,8 @@ export function VerifyEmailForm() {
           onSubmit={form.handleSubmit(async (values) => {
             try {
               const request: VerifyEmailRequest = {
-                token: values.token,
-                password: values.password,
+                email: values.email,
+                code: values.code,
               };
               await api.auth.verifyEmail(request);
               setVerified(true);
@@ -79,19 +80,38 @@ export function VerifyEmailForm() {
         >
           <RootError message={form.formState.errors.root?.message} />
           <TextField control={form.control} name="email" label="Email" type="email" />
-          <TextField
-            control={form.control}
-            name="token"
-            label="Verification token"
-            autoComplete="one-time-code"
-          />
-          <TextField
-            control={form.control}
-            name="password"
-            label="Password used at registration"
-            type="password"
-            autoComplete="current-password"
-          />
+          <div className="space-y-2">
+            <label className="text-sm font-medium leading-none">Verification code</label>
+            <div className="flex justify-center gap-2">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <input
+                  key={i}
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={1}
+                  value={codeDigits[i] ?? ''}
+                  onChange={(e) => {
+                    const v = e.target.value.replace(/\D/g, '').slice(0, 1);
+                    const next = [...codeDigits];
+                    next[i] = v;
+                    setCodeDigits(next);
+                    form.setValue('code', next.join(''), { shouldValidate: true });
+                    if (v && i < 5) {
+                      const el = document.getElementById(`code-${i + 1}`);
+                      el?.focus();
+                    }
+                  }}
+                  id={`code-${i}`}
+                  className="border-input bg-background h-12 w-10 rounded-md border text-center text-lg font-semibold"
+                />
+              ))}
+            </div>
+            {form.formState.errors.code?.message ? (
+              <p className="text-destructive text-center text-sm">
+                {form.formState.errors.code.message}
+              </p>
+            ) : null}
+          </div>
           <Button type="submit" className="w-full" loading={form.formState.isSubmitting}>
             Verify email
           </Button>
@@ -150,7 +170,7 @@ export function ResetPasswordForm() {
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">Choose a new password</h1>
         <p className="text-muted-foreground text-sm">
-          Enter the reset token from your email and a password of at least 15 characters.
+          Enter the reset token from your email and a password of at least 8 characters.
         </p>
       </div>
       <Form {...form}>

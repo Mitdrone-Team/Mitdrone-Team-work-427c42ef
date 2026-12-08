@@ -23,6 +23,8 @@ export function RegisterForm() {
   const [termsError, setTermsError] = useState<string>();
   const [waitingForVerification, setWaitingForVerification] = useState(false);
   const [resending, setResending] = useState(false);
+  const [countryCode, setCountryCode] = useState('+234');
+  const [phoneLocal, setPhoneLocal] = useState('');
   const params = useSearchParams();
   const next = params.get('next');
   const form = useForm<Input, unknown, RegisterRequest>({
@@ -87,6 +89,11 @@ export function RegisterForm() {
         >
           Resend verification email
         </Button>
+        <p className="text-center text-sm">
+          <Link href="/verify-email" className="text-primary font-medium hover:underline">
+            Enter verification code
+          </Link>
+        </p>
         <p className="text-center text-sm">
           <Link href="/login" className="text-primary font-medium hover:underline">
             Back to sign in
@@ -158,21 +165,49 @@ export function RegisterForm() {
             type="email"
             autoComplete="email"
           />
-          <TextField
-            control={form.control}
-            name="phone"
-            label="Phone"
-            type="tel"
-            autoComplete="tel"
-            inputMode="tel"
-          />
+          <div className="space-y-2">
+            <label className="text-sm font-medium leading-none">Phone</label>
+            <div className="flex gap-2">
+              <select
+                value={countryCode}
+                onChange={(e) => {
+                  setCountryCode(e.target.value);
+                  form.setValue('phone', `${e.target.value}${phoneLocal}`, {
+                    shouldValidate: true,
+                  });
+                }}
+                className="border-input bg-background h-10 rounded-md border px-2 text-sm"
+              >
+                <option value="+234">🇳🇬 +234</option>
+                <option value="+1">🇺🇸 +1</option>
+                <option value="+44">🇬🇧 +44</option>
+                <option value="+233">🇬🇭 +233</option>
+                <option value="+254">🇰🇪 +254</option>
+              </select>
+              <input
+                type="tel"
+                inputMode="numeric"
+                placeholder="8012345678"
+                value={phoneLocal}
+                onChange={(e) => {
+                  const v = e.target.value.replace(/^0+/, '');
+                  setPhoneLocal(v);
+                  form.setValue('phone', `${countryCode}${v}`, { shouldValidate: true });
+                }}
+                className="border-input bg-background h-10 flex-1 rounded-md border px-3 text-sm"
+              />
+            </div>
+            {form.formState.errors.phone?.message ? (
+              <p className="text-destructive text-sm">{form.formState.errors.phone.message}</p>
+            ) : null}
+          </div>
           <TextField
             control={form.control}
             name="password"
             label="Password"
             type="password"
             autoComplete="new-password"
-            description="At least 15 characters."
+            description="At least 8 characters."
           />
           <TextField
             control={form.control}
