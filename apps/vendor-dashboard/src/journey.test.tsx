@@ -17,8 +17,8 @@ describe('vendor registration boundary', () => {
       termsVersion: 'v1',
       fullName: 'Tola Bakare',
       phone: '08031234567',
-      password: 'Password123!',
-      confirmPassword: 'Password123!',
+      password: 'Password12345678!',
+      confirmPassword: 'Password12345678!',
     });
 
     expect(controller.getSnapshot().status).toBe('loading');

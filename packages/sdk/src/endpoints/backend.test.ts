@@ -447,7 +447,7 @@ describe('backend endpoints - reservations', () => {
     expect(header).toBeTruthy();
     expect(header).not.toBeNull();
     // Header may contain both variants comma-separated, extract first UUID
-    const firstKey = header!.split(',')[0].trim();
+    const firstKey = header!.split(',')[0]!.trim();
     expect(/^[0-9a-f-]{36}$/i.test(firstKey)).toBe(true);
   });
 

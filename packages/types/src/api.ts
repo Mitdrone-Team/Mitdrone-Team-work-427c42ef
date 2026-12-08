@@ -35,7 +35,7 @@ export const registerSchema = z
     termsVersion: z.string().min(1),
     fullName: z.string().min(2, 'Enter your full name'),
     phone: z.string().min(1, 'Enter your phone number'),
-    password: z.string().min(8, 'Password must be at least 8 characters').max(128),
+    password: z.string().min(15, 'Password must be at least 15 characters').max(128),
     confirmPassword: z.string().max(128),
     displayName: z.string().optional(),
   })

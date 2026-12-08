@@ -88,8 +88,8 @@ describe('client', () => {
         phone: '08031234567',
         acceptedTerms: true,
         termsVersion: 'v1',
-        password: 'Password123!',
-        confirmPassword: 'Password123!',
+        password: 'Password12345678!',
+        confirmPassword: 'Password12345678!',
       })
       .catch((e: unknown) => e);
     expect(isApiError(error)).toBe(true);

@@ -9,11 +9,11 @@ import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useForm, type Resolver } from 'react-hook-form';
 
+import type { z } from 'zod';
+
 import { RootError, TextField } from '@/components/forms/fields';
 import { env } from '@/lib/env';
 import { applyApiError } from '@/lib/forms';
-
-import type { z } from 'zod';
 
 type Input = z.input<typeof registerSchema>;
 
@@ -172,7 +172,7 @@ export function RegisterForm() {
             label="Password"
             type="password"
             autoComplete="new-password"
-            description="At least 8 characters."
+            description="At least 15 characters."
           />
           <TextField
             control={form.control}
