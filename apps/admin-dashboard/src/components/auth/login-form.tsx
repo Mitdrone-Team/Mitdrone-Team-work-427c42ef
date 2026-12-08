@@ -1,12 +1,12 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { GuestOnly, useAuth } from '@mitdrone/auth';
+import { useAuth } from '@mitdrone/auth';
 import { loginSchema, type LoginRequest } from '@mitdrone/types';
-import { Button, Form, RootError, Skeleton, TextField, toast } from '@mitdrone/ui';
+import { Button, Form, RootError, TextField, toast } from '@mitdrone/ui';
 import { useForm } from 'react-hook-form';
 
-import { Brand } from '@/components/layout/brand';
+import { AuthShell } from '@/components/auth/auth-shell';
 import { env } from '@/lib/env';
 import { applyApiError } from '@/lib/forms';
 
@@ -89,16 +89,8 @@ function Form_() {
 
 export function LoginScreen() {
   return (
-    <main
-      id="main"
-      className="from-accent/60 to-background flex min-h-screen flex-col items-center justify-center gap-6 bg-gradient-to-b px-4 py-10"
-    >
-      <Brand />
-      <div className="bg-card shadow-card w-full max-w-md space-y-6 rounded-2xl border p-6 sm:p-8">
-        <GuestOnly redirectTo="/dashboard" fallback={<Skeleton className="h-64 w-full" />}>
-          <Form_ />
-        </GuestOnly>
-      </div>
-    </main>
+    <AuthShell>
+      <Form_ />
+    </AuthShell>
   );
 }

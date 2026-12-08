@@ -4,9 +4,10 @@ import { isApiError, type ProductQuery } from '@mitdrone/sdk';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 
+import { normalizeBackendOfferList, normalizeBackendProductList, extractBackendItems } from './normalization';
 import { REVALIDATE_SECONDS, serverApi } from './server-api';
 
-import type { ContentSection, PageParams } from '@mitdrone/types';
+import type { ContentSection, PageParams, HealthLiveResponse, RegistrationTermsResponse } from '@mitdrone/types';
 
 const next = { revalidate: REVALIDATE_SECONDS };
 
@@ -64,3 +65,98 @@ export const getContentPages = cache(async (section?: ContentSection) =>
 export const getContentPage = cache(async (slug: string) =>
   orNotFound((await serverApi()).content.page(slug, { next })),
 );
+
+/* ------------------------------------------------------------------ backend */
+export const getBackendHealthLive = async (): Promise<HealthLiveResponse | undefined> => {
+  try {
+    return (await serverApi()).backend.health.live();
+  } catch {
+    return undefined;
+  }
+};
+
+export const getBackendHealthReady = async (): Promise<boolean> => {
+  try {
+    await (await serverApi()).backend.health.ready();
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export const getBackendRegistrationTerms = async (): Promise<
+  RegistrationTermsResponse | undefined
+> => {
+  try {
+    return (await serverApi()).backend.auth.registrationTerms();
+  } catch {
+    return undefined;
+  }
+};
+
+export const getBackendCatalogOffers = async (query: {
+  mode?: 'SALE' | 'RENTAL';
+  page?: number;
+  limit?: number;
+} = {}) => {
+  const raw = await (await serverApi()).backend.catalog.offers(query);
+  const offers = normalizeBackendOfferList(raw);
+  return {
+    data: offers,
+    meta: { total: offers.length, page: query.page ?? 1, totalPages: 1 },
+  };
+};
+
+export const getBackendCatalogProducts = async (query: {
+  page?: number;
+  limit?: number;
+} = {}) => {
+  const raw = await (await serverApi()).backend.catalog.products(query);
+  const products = normalizeBackendProductList(raw);
+  return {
+    data: products,
+    meta: { total: products.length, page: query.page ?? 1, totalPages: 1 },
+  };
+};
+
+export const getBackendOrders = async (query: {
+  page?: number;
+  limit?: number;
+} = {}) => {
+  const raw = await (await serverApi()).backend.orders.list(query);
+  const items = extractBackendItems(raw, ['orders', 'data']);
+  return {
+    data: items,
+    meta: { total: items.length, page: query.page ?? 1, totalPages: 1 },
+  };
+};
+
+export const getBackendOrder = async (orderId: string) => {
+  return (await serverApi()).backend.orders.detail(orderId);
+};
+
+export const getBackendReservations = async (query: {
+  page?: number;
+  limit?: number;
+} = {}) => {
+  const raw = await (await serverApi()).backend.reservations.list(query);
+  const items = extractBackendItems(raw, ['reservations', 'data']);
+  return {
+    data: items,
+    meta: { total: items.length, page: query.page ?? 1, totalPages: 1 },
+  };
+};
+
+export const getBackendOfferAvailability = async (
+  offerId: string,
+  query?: { startsAt?: string; endsAt?: string },
+) => {
+  return (await serverApi()).backend.catalog.availability(offerId, query);
+};
+
+export const getBackendOrganizations = async (query: {
+  page?: number;
+  limit?: number;
+} = {}) => {
+  return (await serverApi()).backend.organizations.list(query);
+};

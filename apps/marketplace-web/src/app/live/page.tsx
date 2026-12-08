@@ -1,9 +1,10 @@
+import type { LiveSessionType } from '@mitdrone/types';
+import type { Metadata } from 'next';
+
 import { FilterLinks } from '@/components/directory/cards';
 import { LIVE_TYPES, LiveCard } from '@/components/live/live-card';
 import { getLiveSessionsBy } from '@/lib/data';
 
-import type { LiveSessionType } from '@mitdrone/types';
-import type { Metadata } from 'next';
 
 export const revalidate = 15;
 export const metadata: Metadata = {
@@ -48,7 +49,7 @@ export default async function LivePage({
           items.length ? (
             <section key={label} aria-label={label} className="space-y-3">
               <h2 className="text-xl font-semibold">{label}</h2>
-              <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3">
                 {items.map((s) => (
                   <li key={s.id}>
                     <LiveCard session={s} />

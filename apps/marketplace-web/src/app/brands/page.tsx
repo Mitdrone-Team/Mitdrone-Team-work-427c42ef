@@ -1,9 +1,10 @@
 import Link from 'next/link';
 
+import type { Metadata } from 'next';
+
 import { ManufacturerCard } from '@/components/directory/cards';
 import { getManufacturers } from '@/lib/data';
 
-import type { Metadata } from 'next';
 
 export const revalidate = 60;
 export const metadata: Metadata = {
@@ -25,7 +26,7 @@ export default async function BrandsPage() {
         <h2 id="popular" className="text-xl font-semibold">
           Popular brands
         </h2>
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
           {popular.map((m) => (
             <li key={m.id}>
               <ManufacturerCard manufacturer={m} base="/brands" />
@@ -45,7 +46,7 @@ export default async function BrandsPage() {
             Manufacturer directory
           </Link>
         </div>
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3">
           {local.map((m) => (
             <li key={m.id}>
               <ManufacturerCard manufacturer={m} base="/brands" />

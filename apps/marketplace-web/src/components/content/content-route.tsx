@@ -1,14 +1,15 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
-import { Breadcrumbs } from '@/components/layout/breadcrumbs';
-import { getContentPage, getContentPages } from '@/lib/data';
 
 import { Alert } from './alert';
 import { BusinessForm } from './business-form';
 
 import type { ContentSection } from '@mitdrone/types';
 import type { Metadata } from 'next';
+
+import { Breadcrumbs } from '@/components/layout/breadcrumbs';
+import { getContentPage, getContentPages } from '@/lib/data';
 
 export const SECTION_META: Record<ContentSection, { label: string; base: string; blurb: string }> =
   {
@@ -143,7 +144,7 @@ export function makeContentIndex(section: ContentSection) {
             <h1 className="text-3xl font-semibold tracking-tight">{meta.label}</h1>
             <p className="text-muted-foreground">{meta.blurb}</p>
           </header>
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3">
             {pages.map((p) => (
               <li key={p.slug}>
                 <Link

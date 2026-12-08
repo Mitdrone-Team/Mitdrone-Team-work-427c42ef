@@ -33,7 +33,7 @@ export function SortSelect() {
         })
       }
     >
-      <SelectTrigger aria-label="Sort products" className="w-[190px]">
+      <SelectTrigger aria-label="Sort products" className="w-full sm:w-[190px]">
         <SelectValue />
       </SelectTrigger>
       <SelectContent align="end">

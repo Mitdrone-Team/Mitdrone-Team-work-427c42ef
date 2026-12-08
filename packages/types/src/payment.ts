@@ -22,6 +22,39 @@ export interface PaymentIntent {
   status: PaymentStatus;
 }
 
+/**
+ * Paystack payment lifecycle status as reported by the backend. The backend is
+ * the source of truth; the frontend only renders this value.
+ */
+export type PaystackPaymentStatus = 'SUCCEEDED' | 'PENDING' | 'REVIEW_REQUIRED';
+
+/** Response from `POST /orders/{orderId}/payment` (initialize a Paystack checkout). */
+export interface InitializePaymentResponse {
+  orderId: ID;
+  reference: string;
+  authorizationUrl: string;
+  accessCode: string;
+  /** Decimal string of integer minor units (e.g. "500000"). */
+  amountMinor: string;
+  currency: string;
+  status: PaystackPaymentStatus;
+  expiresAt: ISODateString;
+}
+
+/** Response from `POST /orders/{orderId}/payment/verify` and `GET /orders/{orderId}/payment`. */
+export interface VerifyPaymentResponse {
+  orderId: ID;
+  reference: string;
+  provider: string;
+  status: PaystackPaymentStatus;
+  /** Decimal string of integer minor units. */
+  amountMinor: string;
+  currency: string;
+  paidAt: ISODateString | null;
+  verifiedAt: ISODateString;
+  reviewReason: string | null;
+}
+
 export interface Commission {
   id: ID;
   orderId: ID;

@@ -1,37 +1,42 @@
+import type { Metadata } from 'next';
+
 import {
+  BrandsManufacturersStrip,
   CategoryTiles,
   DealsSection,
-  EquipmentSection,
-  AccessoriesSection,
   EntryCards,
+  EquipmentAccessoriesSection,
   FeaturedSection,
   Hero,
-  ManufacturerStrip,
   ServicesSpotlight,
   TrustBar,
-  TrustedBrandsStrip,
 } from '@/components/home/sections';
-import { getCategories, getManufacturers, getProducts, getServices, getVendors } from '@/lib/data';
+import {
+  getBackendHealthLive,
+  getCategories,
+  getManufacturers,
+  getProducts,
+  getServices,
+} from '@/lib/data';
 import { env } from '@/lib/env';
 import { jsonLdString } from '@/lib/seo';
 
-import type { Metadata } from 'next';
 
 export const revalidate = 60;
 
 export const metadata: Metadata = { alternates: { canonical: '/' } };
 
 export default async function HomePage() {
+  const backendHealth = await getBackendHealthLive();
   const [deals, featured, equipment, accessories, categories, services, manufacturers] =
     await Promise.all([
       getProducts({ deal: true, pageSize: 5 }),
       getProducts({ featured: true, kind: 'drone', pageSize: 10 }),
-      getProducts({ kind: 'equipment', pageSize: 5 }),
-      getProducts({ kind: 'accessory', pageSize: 5 }),
+      getProducts({ kind: 'equipment', pageSize: 10 }),
+      getProducts({ kind: 'accessory', pageSize: 10 }),
       getCategories(),
       getServices({ pageSize: 4 }),
       getManufacturers({ nigerian: true, pageSize: 3 }),
-      getVendors({ pageSize: 4 }),
     ]);
 
   const website = {
@@ -52,16 +57,14 @@ export default async function HomePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLdString(website) }}
       />
-      <Hero />
+      <Hero backendHealth={backendHealth} />
       <EntryCards />
       <DealsSection products={deals.data} />
       <FeaturedSection products={featured.data} />
-      <EquipmentSection products={equipment.data} />
-      <AccessoriesSection products={accessories.data} />
-      <CategoryTiles categories={categories.filter((c) => c.group === 'drones')} />
+      <EquipmentAccessoriesSection equipment={equipment.data} accessories={accessories.data} />
+      <CategoryTiles categories={categories} />
       <ServicesSpotlight services={services.data} />
-      <TrustedBrandsStrip />
-      <ManufacturerStrip manufacturers={manufacturers.data} />
+      <BrandsManufacturersStrip manufacturers={manufacturers.data} />
       <TrustBar />
     </>
   );

@@ -3,9 +3,10 @@ import { SELLING_STEPS } from '@mitdrone/utils';
 import { Building2, Factory, PackageOpen, Recycle, Store } from 'lucide-react';
 import Link from 'next/link';
 
+import type { Metadata } from 'next';
+
 import { env } from '@/lib/env';
 
-import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'Sell on Mitdrone',
@@ -58,16 +59,21 @@ export default async function SellPage({
               you when it opens.
             </p>
           ) : null}
-          <Button asChild size="lg">
-            <a href={`${env.NEXT_PUBLIC_VENDOR_URL}/register`}>List Your Drone</a>
-          </Button>
+          <div className="flex flex-wrap gap-3">
+            <Button asChild size="lg">
+              <a href={`${env.NEXT_PUBLIC_VENDOR_URL}/register`}>List Your Drone</a>
+            </Button>
+            <Button asChild size="lg" variant="outline">
+              <Link href="/sell/apply">Apply as a vendor</Link>
+            </Button>
+          </div>
         </div>
       </section>
       <section className="container space-y-6" aria-labelledby="paths">
         <h2 id="paths" className="text-2xl font-semibold tracking-tight">
           What would you like to sell?
         </h2>
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3">
           {PATHS.map(({ id, title, text, icon: Icon }) => (
             <li key={id}>
               <a
@@ -96,7 +102,7 @@ export default async function SellPage({
             Learn more
           </Link>
         </div>
-        <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ol className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3">
           {SELLING_STEPS.map((s, i) => (
             <li key={s.title} className="bg-card flex gap-3 rounded-xl border p-4">
               <span

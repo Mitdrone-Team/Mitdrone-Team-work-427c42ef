@@ -1,5 +1,8 @@
 'use client';
 
+import { Eye, EyeOff } from 'lucide-react';
+import { useState } from 'react';
+
 import { FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from './form';
 import { Input, Textarea } from './input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select';
@@ -28,23 +31,37 @@ export function TextField<T extends FieldValues>({
   placeholder?: string;
   inputMode?: 'text' | 'numeric' | 'tel' | 'email' | 'decimal';
 }) {
+  const [showPassword, setShowPassword] = useState(false);
+  const isPassword = type === 'password';
+  const resolvedType = isPassword ? (showPassword ? 'text' : 'password') : type;
   return (
     <FormField
       control={control}
       name={name}
       render={({ field }) => (
-        <FormItem>
+        <FormItem className={isPassword ? 'relative' : undefined}>
           <FormLabel>{label}</FormLabel>
           <FormControl>
             <Input
               {...field}
               value={field.value ?? ''}
-              type={type}
+              type={resolvedType}
               autoComplete={autoComplete}
               placeholder={placeholder}
               inputMode={inputMode}
+              className={isPassword ? 'pr-10' : undefined}
             />
           </FormControl>
+          {isPassword ? (
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              className="text-muted-foreground hover:text-foreground absolute right-3 top-12 -translate-y-1/2"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+            >
+              {showPassword ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
+            </button>
+          ) : null}
           {description ? <FormDescription>{description}</FormDescription> : null}
           <FormMessage />
         </FormItem>

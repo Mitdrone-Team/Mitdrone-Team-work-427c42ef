@@ -3,12 +3,13 @@ import { SearchX } from 'lucide-react';
 import Link from 'next/link';
 import { Suspense } from 'react';
 
+import type { SearchParams } from '@/lib/query';
+import type { Metadata } from 'next';
+
 import { ListingPagination } from '@/components/listing/sort-and-pagination';
 import { ServiceCard } from '@/components/services/service-card';
 import { getServiceCategories, getServices } from '@/lib/data';
 
-import type { SearchParams } from '@/lib/query';
-import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'Drone services',
@@ -67,6 +68,9 @@ export default async function ServicesPage({
           <Link href="/services/post-project" className="rounded-md border px-4 py-2 font-medium">
             Post a project
           </Link>
+          <Link href="/services/apply" className="rounded-md border px-4 py-2 font-medium">
+            Become a provider
+          </Link>
         </div>
       </header>
       <nav aria-label="Service categories" className="space-y-3">
@@ -115,7 +119,7 @@ export default async function ServicesPage({
           description="Try another service or state, or post a project and let operators come to you."
         />
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3">
           {result.data.map((s) => (
             <li key={s.id}>
               <ServiceCard service={s} />

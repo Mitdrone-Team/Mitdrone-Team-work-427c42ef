@@ -1,7 +1,8 @@
+import type { Metadata } from 'next';
+
 import { FilterLinks, ManufacturerCard } from '@/components/directory/cards';
 import { getManufacturers } from '@/lib/data';
 
-import type { Metadata } from 'next';
 
 export const revalidate = 60;
 export const metadata: Metadata = {
@@ -38,7 +39,7 @@ export default async function ManufacturersPage({
           { label: 'Nigerian manufacturers', value: 'true' },
         ]}
       />
-      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3">
         {result.data.map((m) => (
           <li key={m.id}>
             <ManufacturerCard manufacturer={m} />

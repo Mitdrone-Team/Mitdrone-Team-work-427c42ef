@@ -1,59 +1,134 @@
-import { api, ApiClientError, configureApiClient, isApiError } from '@mitdrone/sdk';
+import {
+  api,
+  ApiClientError,
+  configureApiClient,
+  isApiError,
+  type ClientConfig,
+} from '@mitdrone/sdk';
 
-import { createTokenStore, type TokenStore } from './token-store';
-
-import type { AuthResponse, LoginRequest, RegisterRequest, Role, User } from '@mitdrone/types';
+import type { LoginRequest, RegisterRequest, Role, User } from '@mitdrone/types';
 
 export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
 export interface AuthState {
   status: AuthStatus;
   user: User | null;
+  /** True while the initial session restoration is in flight. */
+  isRestoring: boolean;
 }
 
 export interface AuthControllerOptions {
-  /** Namespaces storage so the three apps never share a session. */
+  /** Namespace for mock-only Web Storage keys (e.g. the mirrored access token). */
   storageKey?: string;
-  /** Roles allowed to sign in to this app. A customer cannot sign in to the vendor dashboard. */
+  /** Enables the mock server's in-memory bearer token compatibility. Never enable for production. */
+  mockMode?: boolean;
+  /** Roles allowed to sign in to this app. */
   allowedRoles?: readonly Role[];
-  /** Called when a session ends unexpectedly (refresh failed). */
+  /** Called when the backend session is no longer valid. */
   onSessionExpired?: () => void;
 }
 
-const SERVER_STATE: AuthState = { status: 'loading', user: null };
-const REFRESH_MARGIN_SECONDS = 60;
+const SERVER_STATE: AuthState = { status: 'loading', user: null, isRestoring: true };
 
-/**
- * Framework-free session manager: token storage, single-flight refresh, proactive refresh before
- * expiry, cross-tab logout, and role restrictions. React subscribes through useSyncExternalStore.
- */
-export class AuthController {
-  private state: AuthState = { status: 'loading', user: null };
-  private listeners = new Set<() => void>();
-  private readonly store: TokenStore;
-  private readonly allowedRoles: readonly Role[] | undefined;
-  private readonly onSessionExpired: (() => void) | undefined;
-  private restoring: Promise<void> | null = null;
-  private refreshing: Promise<boolean> | null = null;
-  private timer: ReturnType<typeof setTimeout> | undefined;
-  private expiresAt = 0;
-  private detachStorage: (() => void) | undefined;
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
 
-  constructor(options: AuthControllerOptions = {}) {
-    this.store = createTokenStore(options.storageKey ?? 'mitdrone.auth');
-    this.allowedRoles = options.allowedRoles;
-    this.onSessionExpired = options.onSessionExpired;
-  }
+function isUser(value: unknown): value is User {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.id === 'string' &&
+    typeof value.email === 'string' &&
+    typeof value.name === 'string' &&
+    typeof value.role === 'string' &&
+    typeof value.status === 'string' &&
+    typeof value.emailVerified === 'boolean'
+  );
+}
 
-  /** Bind the shared SDK client to this live controller after React selects its instance. */
-  bindApiClient(): void {
-    configureApiClient({
-      getAccessToken: () => this.store.getAccess(),
-      refreshAccessToken: async () => ((await this.refresh()) ? this.store.getAccess() : null),
-      onAuthFailure: () => this.expire(),
+/** Extract a CSRF token from an auth response payload, if the backend includes one. */
+function extractCsrfToken(payload: unknown): string | null {
+  if (!isRecord(payload)) return null;
+  const candidate =
+    typeof payload.csrfToken === 'string'
+      ? payload.csrfToken
+      : isRecord(payload.session) && typeof payload.session.csrfToken === 'string'
+        ? payload.session.csrfToken
+        : null;
+  return candidate || null;
+}
+
+function sessionUser(payload: unknown): User {
+  const candidate = isRecord(payload) && 'user' in payload ? payload.user : payload;
+  if (!isUser(candidate)) {
+    throw new ApiClientError({
+      status: 502,
+      code: 'invalid_session_response',
+      message: 'The backend session response does not contain a supported user record.',
     });
   }
+  return candidate;
+}
 
-  /* ---------------------------------------------------- external store API */
+/** Cookie-backed session manager. The HTTP-only session cookie is never read by JavaScript. */
+export class AuthController {
+  private state: AuthState = { status: 'loading', user: null, isRestoring: true };
+  private listeners = new Set<() => void>();
+  private readonly allowedRoles: readonly Role[] | undefined;
+  private readonly onSessionExpired: (() => void) | undefined;
+  private readonly mockMode: boolean;
+  private readonly storageKey: string;
+  private mockAccessToken: string | null = null;
+  private csrfToken: string | null = null;
+  private restoring: Promise<void> | null = null;
+
+  constructor(options: AuthControllerOptions = {}) {
+    this.allowedRoles = options.allowedRoles;
+    this.onSessionExpired = options.onSessionExpired;
+    this.mockMode = options.mockMode ?? false;
+    this.storageKey = options.storageKey ?? 'mitdrone.auth';
+  }
+
+  /** Mock-only: the in-memory access token is mirrored to localStorage so the session survives a
+   * full page reload in apps that call the mock fetch handler directly (dashboards). Production
+   * uses an httpOnly cookie and never touches Web Storage. */
+  private get mockAccessStorageKey(): string {
+    return `${this.storageKey}.mockAccess`;
+  }
+
+  private persistMockToken(): void {
+    if (!this.mockMode || typeof window === 'undefined') return;
+    try {
+      if (this.mockAccessToken)
+        window.localStorage.setItem(this.mockAccessStorageKey, this.mockAccessToken);
+      else window.localStorage.removeItem(this.mockAccessStorageKey);
+    } catch {
+      // Storage can be unavailable (private mode, quota); the session still works in memory.
+    }
+  }
+
+  private hydrateMockToken(): void {
+    if (!this.mockMode || typeof window === 'undefined') return;
+    try {
+      const stored = window.localStorage.getItem(this.mockAccessStorageKey);
+      if (stored && !this.mockAccessToken) this.mockAccessToken = stored;
+    } catch {
+      // Ignore unreadable storage; restore falls back to the cookie/401 path.
+    }
+  }
+
+  bindApiClient(): void {
+    const config: Partial<ClientConfig> = {
+      onAuthFailure: () => this.expire(),
+      ...(this.mockMode ? { getAccessToken: () => this.mockAccessToken } : {}),
+    };
+    // Only override getCsrfToken once the backend has issued one. Before that,
+    // any previously configured value (e.g. in tests) is preserved.
+    if (this.csrfToken) {
+      config.getCsrfToken = () => this.csrfToken;
+    }
+    configureApiClient(config);
+  }
+
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -61,66 +136,94 @@ export class AuthController {
   getSnapshot = (): AuthState => this.state;
   getServerSnapshot = (): AuthState => SERVER_STATE;
 
-  /* ----------------------------------------------------------- lifecycle */
-  /** Start listening for cross-tab changes and resume the refresh timer. Pair with detach(). */
-  attach = (): void => {
-    this.detachStorage?.();
-    this.detachStorage = this.store.subscribe(() => {
-      if (!this.store.getRefresh()) {
-        if (this.state.status === 'authenticated') this.endSession();
-      } else if (this.state.status !== 'authenticated') {
-        void this.refresh();
-      }
-    });
-    if (this.state.status === 'authenticated') this.scheduleRefresh();
-  };
+  attach = (): void => undefined;
+  detach = (): void => undefined;
 
-  detach = (): void => {
-    this.detachStorage?.();
-    this.detachStorage = undefined;
-    clearTimeout(this.timer);
-  };
-
-  /** Resume a session from the stored refresh token. Safe to call more than once. */
   restore = (): Promise<void> => {
     this.restoring ??= (async () => {
-      if (!this.store.getRefresh()) return this.setUnauthenticated();
-      const ok = await this.refresh();
-      if (!ok && this.state.status === 'loading') this.setUnauthenticated();
+      this.setState({ ...this.state, isRestoring: true });
+      this.hydrateMockToken();
+      try {
+        await this.reloadUser();
+      } catch (error) {
+        if (isApiError(error) && error.status === 401) {
+          this.setUnauthenticated();
+          return;
+        }
+        this.setUnauthenticated();
+        if (isApiError(error) && error.status !== 0) throw error;
+      } finally {
+        this.setState({ ...this.state, isRestoring: false });
+      }
     })();
     return this.restoring;
   };
 
-  /* -------------------------------------------------------------- actions */
-  login = async (credentials: LoginRequest): Promise<User> =>
-    this.startSession(await api.auth.login(credentials));
+  login = async (credentials: LoginRequest): Promise<User> => {
+    // Wait for any in-flight restoration to complete before issuing a new login,
+    // so concurrent initialization cannot race with the login mutation.
+    if (this.restoring) await this.restoring;
+    const response = await api.auth.login(credentials);
+    if (isRecord(response)) {
+      const token = extractCsrfToken(response);
+      if (token) {
+        this.csrfToken = token;
+        configureApiClient({ getCsrfToken: () => this.csrfToken });
+      }
+    }
+    if (this.mockMode && isRecord(response) && isRecord(response.tokens)) {
+      this.mockAccessToken =
+        typeof response.tokens.accessToken === 'string' ? response.tokens.accessToken : null;
+      configureApiClient({ getAccessToken: () => this.mockAccessToken });
+      this.persistMockToken();
+    }
+    return this.reloadUser();
+  };
 
-  register = async (input: RegisterRequest): Promise<User> =>
-    this.startSession(await api.auth.register(input));
+  register = async (input: RegisterRequest): Promise<void> => {
+    await api.auth.register(input);
+  };
 
   logout = async (): Promise<void> => {
-    try {
-      if (this.store.getAccess()) await api.auth.logout();
-    } catch {
-      // Logging out must always succeed locally.
+    // Attempt backend logout only if we have a CSRF token to send.
+    if (this.csrfToken) {
+      try {
+        await api.auth.logout();
+      } catch {
+        // Best-effort: clear local state regardless of backend result.
+      }
     }
-    this.endSession();
-  };
-
-  reloadUser = async (): Promise<void> => {
-    const user = await api.auth.me();
-    this.setState({ status: 'authenticated', user });
-  };
-
-  /** Single-flight refresh. Returns false when there is no valid session. */
-  refresh = (): Promise<boolean> => {
-    this.refreshing ??= this.doRefresh().finally(() => {
-      this.refreshing = null;
+    this.mockAccessToken = null;
+    this.persistMockToken();
+    const hadToken = this.csrfToken !== null;
+    this.csrfToken = null;
+    configureApiClient({
+      getAccessToken: undefined,
+      ...(hadToken ? { getCsrfToken: () => null } : {}),
     });
-    return this.refreshing;
+    this.setUnauthenticated();
   };
 
-  /* ------------------------------------------------------------- internals */
+  reloadUser = async (): Promise<User> => {
+    try {
+      const response = await api.auth.session();
+      if (isRecord(response)) {
+        const token = extractCsrfToken(response);
+        if (token) {
+          this.csrfToken = token;
+          configureApiClient({ getCsrfToken: () => this.csrfToken });
+        }
+      }
+      const user = sessionUser(response);
+      this.assertAllowed(user);
+      this.setState({ status: 'authenticated', user, isRestoring: false });
+      return user;
+    } catch (error) {
+      if (isApiError(error) && error.status === 401) this.expire();
+      throw error;
+    }
+  };
+
   private assertAllowed(user: User): void {
     if (this.allowedRoles && !this.allowedRoles.includes(user.role)) {
       throw new ApiClientError({
@@ -131,54 +234,26 @@ export class AuthController {
     }
   }
 
-  private startSession(response: AuthResponse): User {
-    this.assertAllowed(response.user);
-    this.store.set(response.tokens);
-    this.expiresAt = Date.now() + response.tokens.expiresIn * 1000;
-    this.setState({ status: 'authenticated', user: response.user });
-    this.scheduleRefresh();
-    return response.user;
-  }
-
-  private async doRefresh(): Promise<boolean> {
-    const refreshToken = this.store.getRefresh();
-    if (!refreshToken) return false;
-    try {
-      this.startSession(await api.auth.refresh(refreshToken));
-      return true;
-    } catch (error) {
-      // Offline: keep the stored session and try again later.
-      if (isApiError(error) && error.status === 0) return false;
-      this.expire();
-      return false;
-    }
-  }
-
-  private scheduleRefresh(): void {
-    clearTimeout(this.timer);
-    const wait = Math.max(this.expiresAt - Date.now() - REFRESH_MARGIN_SECONDS * 1000, 10_000);
-    this.timer = setTimeout(() => void this.refresh(), wait);
-  }
-
-  /** Session ended by the server (refresh rejected or 401 unrecoverable). */
   private expire(): void {
     const wasAuthenticated = this.state.status === 'authenticated';
-    this.endSession();
+    this.csrfToken = null;
+    this.mockAccessToken = null;
+    this.persistMockToken();
+    this.setUnauthenticated();
     if (wasAuthenticated) this.onSessionExpired?.();
   }
 
-  private endSession(): void {
-    clearTimeout(this.timer);
-    this.store.clear();
-    this.setUnauthenticated();
-  }
-
   private setUnauthenticated(): void {
-    this.setState({ status: 'unauthenticated', user: null });
+    this.setState({ status: 'unauthenticated', user: null, isRestoring: false });
   }
 
   private setState(next: AuthState): void {
-    if (this.state.status === next.status && this.state.user === next.user) return;
+    if (
+      this.state.status === next.status &&
+      this.state.user === next.user &&
+      this.state.isRestoring === next.isRestoring
+    )
+      return;
     this.state = next;
     this.listeners.forEach((listener) => listener());
   }

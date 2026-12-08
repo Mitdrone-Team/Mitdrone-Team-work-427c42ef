@@ -4,9 +4,10 @@ import { Button, cn, toast, type ButtonProps } from '@mitdrone/ui';
 import { Check, ShoppingCart } from 'lucide-react';
 import { useState } from 'react';
 
+import type { Product, Variant } from '@mitdrone/types';
+
 import { useCartStore } from '@/stores/cart';
 
-import type { Product, Variant } from '@mitdrone/types';
 
 export type CartProduct = Pick<
   Product,
@@ -17,7 +18,6 @@ interface Props extends Omit<ButtonProps, 'onClick' | 'children'> {
   product: CartProduct;
   productVariant?: Pick<Variant, 'id' | 'name' | 'price' | 'inventory'> | undefined;
   quantity?: number;
-  label?: string;
 }
 
 /**
@@ -28,7 +28,6 @@ export function AddToCartButton({
   product,
   productVariant: variant,
   quantity = 1,
-  label = 'Add to cart',
   className,
   ...props
 }: Props) {
@@ -36,12 +35,20 @@ export function AddToCartButton({
   const [added, setAdded] = useState(false);
   const source = variant ?? product;
   const stock = source.inventory.quantity;
+  const label = variant ? `${product.title} (${variant.name})` : product.title;
+  const ariaLabel =
+    stock <= 0
+      ? `${label} is out of stock`
+      : added
+        ? `${label} added to cart`
+        : `Add to cart: ${label}`;
 
   return (
     <Button
+      aria-label={ariaLabel}
       disabled={stock <= 0}
       className={cn(
-        'relative transition-all duration-200 active:scale-[0.97]',
+        'relative whitespace-nowrap transition-all duration-200 active:scale-[0.97]',
         added && 'bg-emerald-600 text-white hover:bg-emerald-700',
         className,
       )}
@@ -65,12 +72,16 @@ export function AddToCartButton({
       }}
       {...props}
     >
-      {added ? (
-        <Check className="animate-in zoom-in-50 duration-200" aria-hidden="true" />
+      {stock <= 0 ? (
+        'Out of stock'
+      ) : added ? (
+        <>
+          <Check className="animate-in zoom-in-50 duration-200" aria-hidden="true" />
+          Added!
+        </>
       ) : (
         <ShoppingCart aria-hidden="true" />
       )}
-      {stock <= 0 ? 'Out of stock' : added ? 'Added!' : label}
     </Button>
   );
 }
