@@ -95,14 +95,13 @@ export const productFormSchema = z.object({
   listingType: z.enum(['sale', 'rent']),
   condition: z.enum(['new', 'used', 'refurbished']),
   brand: z.string().min(1, 'Required'),
-  serialNumber: z.string().optional(),
+  /** Drone serial number (optional; only meaningful for drones). */
+  serialNumber: z.string().max(120).optional(),
   categoryIds: z.array(z.string()).min(1, 'Pick at least one category'),
   /** Major units in the form (₦), converted to minor units by the SDK. */
   priceMajor: z.coerce.number().positive('Enter a price'),
   compareAtPriceMajor: z.coerce.number().positive().optional(),
   sku: z.string().min(2),
-  /** Drone serial number (optional; only meaningful for drones). */
-  serialNumber: z.string().max(120).optional(),
   quantity: z.coerce.number().int().min(0),
   lowStockThreshold: z.coerce.number().int().min(0).default(2),
   tags: z.array(z.string()).default([]),
