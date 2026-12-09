@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 
 import type { Category, LiveSession, Manufacturer, Product, ServiceListing } from '@mitdrone/types';
 import type { ReactNode } from 'react';
@@ -63,21 +63,7 @@ export function Hero({
 }: {
   backendHealth?: { status?: string; service?: string } | undefined;
 }) {
-  const heroImages = [
-    '/hero image section/cemrecan-yurtman-LQiGGt3Bt1Q-unsplash.jpg',
-    '/hero image section/david-henrichs-72AYEEBJpz4-unsplash.jpg',
-    '/hero image section/dose-media-DiTiYQx0mh4-unsplash.jpg',
-    '/hero image section/jonathan-lampel-L9wrEGJjRdo-unsplash.jpg',
-  ];
-  const [currentIndex, setCurrentIndex] = useState(0);
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setCurrentIndex((prev) => (prev + 1) % heroImages.length);
-    }, 3000);
-    return () => clearInterval(interval);
-  }, [heroImages.length]);
-
+  
   return (
     <section className="marketplace-hero relative overflow-hidden border-b">
       <div className="container grid items-center gap-6 py-6 sm:gap-8 sm:py-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10 lg:py-10">
