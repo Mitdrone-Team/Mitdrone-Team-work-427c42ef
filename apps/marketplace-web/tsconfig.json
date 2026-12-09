@@ -2,6 +2,7 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "baseUrl": ".",
+    "noUnusedLocals": false,
     "plugins": [{ "name": "next" }],
     "paths": {
       "@/*": ["./src/*"],
@@ -10,7 +11,7 @@
       "@mitdrone/data": ["../../packages/data/src/index.ts"],
       "@mitdrone/mocks": ["../../packages/mocks/src/index.ts"],
       "@mitdrone/mocks/browser": ["../../packages/mocks/src/browser.ts"],
-      "@mitdrone/mocks/fetch": ["../../packages/mocks/src/mock-fetch.ts"],
+      "@mitdrone/mocks/fetch": ["../../packages/mocks/src/fetch.ts"],
       "@mitdrone/mocks/node": ["../../packages/mocks/src/node.ts"],
       "@mitdrone/sdk": ["../../packages/sdk/src/index.ts"],
       "@mitdrone/types": ["../../packages/types/src/index.ts"],
