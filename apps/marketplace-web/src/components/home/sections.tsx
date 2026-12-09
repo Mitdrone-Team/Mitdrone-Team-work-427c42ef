@@ -23,9 +23,6 @@ import { useState, useEffect } from 'react';
 import type { Category, LiveSession, Manufacturer, Product, ServiceListing } from '@mitdrone/types';
 import type { ReactNode } from 'react';
 
-import type { Category, LiveSession, Manufacturer, Product, ServiceListing } from '@mitdrone/types';
-import type { ReactNode } from 'react';
-
 import { HeroSlideshow } from '@/components/home/hero-slideshow';
 import { ProductGrid } from '@/components/product/product-card';
 import { RatingStars } from '@/components/product/rating-stars';
