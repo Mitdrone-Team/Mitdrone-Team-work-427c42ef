@@ -10,6 +10,16 @@ const config: NextConfig = {
         hostname: 'res.cloudinary.com',
         pathname: '/**',
       },
+      {
+        protocol: 'https',
+        hostname: '**.r2.dev',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'images.mitdrone.example',
+        pathname: '/**',
+      },
     ],
   },
   // Workspace packages ship TypeScript source.

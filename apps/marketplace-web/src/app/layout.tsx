@@ -1,7 +1,6 @@
 import '@mitdrone/ui/styles.css';
 import './globals.css';
 
-
 import { MarketplaceChrome } from './marketplace-chrome';
 import { Providers } from './providers';
 

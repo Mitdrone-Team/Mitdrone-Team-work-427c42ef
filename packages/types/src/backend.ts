@@ -323,6 +323,38 @@ export interface Availability {
 }
 
 /* ========================================================================
+   Files (R2 presigned uploads)
+   ======================================================================== */
+
+export const UploadPurpose = ['PRODUCT_IMAGE', 'OFFER_IMAGE', 'ORGANIZATION_DOCUMENT'] as const;
+export type UploadPurpose = (typeof UploadPurpose)[number];
+
+export const UploadContentType = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/pdf',
+] as const;
+export type UploadContentType = (typeof UploadContentType)[number];
+
+export const CreateUploadDtoSchema = z.object({
+  purpose: z.enum(UploadPurpose),
+  resourceId: z.string().uuid(),
+  fileName: z.string().max(200),
+  contentType: z.enum(UploadContentType),
+  sizeBytes: z.number().int().min(1).max(10485760),
+});
+export type CreateUploadDto = z.infer<typeof CreateUploadDtoSchema>;
+
+/* Upload-session and file response bodies are undocumented — `{}` in spec */
+export interface UploadSession {
+  [key: string]: unknown;
+}
+export interface UploadedFile {
+  [key: string]: unknown;
+}
+
+/* ========================================================================
    Reservation DTOs
    ======================================================================== */
 

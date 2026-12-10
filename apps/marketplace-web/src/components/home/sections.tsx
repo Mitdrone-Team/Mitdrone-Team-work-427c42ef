@@ -16,8 +16,8 @@ import {
   Truck,
   Wrench,
 } from 'lucide-react';
-import Link from 'next/link';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useState } from 'react';
 
 import type { Category, LiveSession, Manufacturer, Product, ServiceListing } from '@mitdrone/types';
@@ -26,7 +26,6 @@ import type { ReactNode } from 'react';
 import { HeroSlideshow } from '@/components/home/hero-slideshow';
 import { ProductGrid } from '@/components/product/product-card';
 import { RatingStars } from '@/components/product/rating-stars';
-
 
 export function SectionHeader({
   title,
@@ -63,11 +62,17 @@ export function Hero({
 }: {
   backendHealth?: { status?: string; service?: string } | undefined;
 }) {
-  
   return (
     <section className="marketplace-hero relative overflow-hidden border-b">
-      <div className="container grid items-center gap-6 py-6 sm:gap-8 sm:py-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10 lg:py-10">
-        <div className="relative z-10 space-y-6">
+      <div className="absolute inset-0" aria-hidden="true">
+        <HeroSlideshow />
+      </div>
+      <div
+        className="absolute inset-0 bg-gradient-to-r from-[#091d30]/85 via-[#0b3552]/55 to-[#087987]/25"
+        aria-hidden="true"
+      />
+      <div className="container relative z-10 py-10 sm:py-14 lg:py-16">
+        <div className="relative z-10 max-w-2xl space-y-6">
           <Badge className="marketplace-hero-badge gap-1.5 rounded-full px-3 py-1">
             <ShieldCheck className="size-3.5" aria-hidden="true" /> Verified sellers · Buyer
             protection
@@ -97,9 +102,6 @@ export function Hero({
               <ShieldCheck className="size-4 text-white" aria-hidden="true" /> Buyer protection
             </span>
           </div>
-        </div>
-        <div className="marketplace-hero-visual relative isolate min-h-[150px] overflow-hidden rounded-[2rem] border sm:min-h-[210px] lg:min-h-[270px]">
-          <HeroSlideshow />
         </div>
       </div>
     </section>

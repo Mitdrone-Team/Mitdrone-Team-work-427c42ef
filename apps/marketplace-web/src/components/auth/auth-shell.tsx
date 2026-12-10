@@ -9,7 +9,6 @@ import type { ReactNode } from 'react';
 
 import { Logo } from '@/components/layout/logo';
 
-
 export function AuthShell({ children }: { children: ReactNode }) {
   return (
     <div className="bg-background min-h-screen">

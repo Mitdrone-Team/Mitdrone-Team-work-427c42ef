@@ -8,7 +8,6 @@ import type { ProductImage } from '@mitdrone/types';
 
 import { getProductImages } from '@/data/drone-image-catalog';
 
-
 export function ProductGallery({
   images,
   slug,

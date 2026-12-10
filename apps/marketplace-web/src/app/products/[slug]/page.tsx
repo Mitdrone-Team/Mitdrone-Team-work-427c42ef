@@ -12,9 +12,14 @@ import { ProductPurchase } from '@/components/product/product-purchase';
 import { RatingStars } from '@/components/product/rating-stars';
 import { RentalRequest } from '@/components/product/rental-request';
 import { ReviewsSection } from '@/components/product/reviews';
-import { getBackendOfferAvailability, getCategories, getProduct, getProducts, getReviews } from '@/lib/data';
+import {
+  getBackendOfferAvailability,
+  getCategories,
+  getProduct,
+  getProducts,
+  getReviews,
+} from '@/lib/data';
 import { jsonLdString, productJsonLd, sanitizeDescription } from '@/lib/seo';
-
 
 export const revalidate = 60;
 
@@ -93,7 +98,11 @@ export default async function ProductPage({ params }: Props) {
             <p className="text-muted-foreground">{product.shortDescription}</p>
           </div>
 
-          {isRental ? <RentalRequest product={product} availability={availability} /> : <ProductPurchase product={product} />}
+          {isRental ? (
+            <RentalRequest product={product} availability={availability} />
+          ) : (
+            <ProductPurchase product={product} />
+          )}
 
           <ul className="bg-muted/40 space-y-3 rounded-xl border p-4 text-sm">
             <li className="flex gap-3">

@@ -738,6 +738,117 @@ export const orderHandlers = [
   }),
 ];
 
+interface StoredFile {
+  id: string;
+  purpose: string;
+  resourceId: string;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  status: string;
+  publicUrl: string;
+}
+
+/** Uploaded files (R2 simulation), keyed by id until deleted. */
+const storedFiles = new Map<string, StoredFile>();
+
+const createUploadMockSchema = z.object({
+  purpose: z.enum(['PRODUCT_IMAGE', 'OFFER_IMAGE', 'ORGANIZATION_DOCUMENT']),
+  // Mock resource ids are not UUIDs, so presence is checked instead of format.
+  resourceId: z.string().min(1),
+  fileName: z.string().min(1).max(200),
+  contentType: z.enum(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']),
+  sizeBytes: z.number().int().min(1).max(10485760),
+});
+
+export const fileHandlers = [
+  route('post', '/files/uploads', async ({ request }) => {
+    requireUser(request);
+    const body = await readBody(request, createUploadMockSchema);
+    const id = nextId('file');
+    const extMatch = /\.([a-z0-9]+)$/i.exec(body.fileName);
+    const ext = extMatch?.[1]?.toLowerCase();
+    const publicUrl = `https://images.mitdrone.example/files/${id}${ext ? `.${ext}` : ''}`;
+    const file: StoredFile = {
+      id,
+      purpose: body.purpose,
+      resourceId: body.resourceId,
+      fileName: body.fileName,
+      contentType: body.contentType,
+      sizeBytes: body.sizeBytes,
+      status: 'pending',
+      publicUrl,
+    };
+    storedFiles.set(id, file);
+    return {
+      ...file,
+      uploadUrl: `https://storage.mitdrone.example/files/${id}/content`,
+    };
+  }),
+
+  // Presigned PUTs go directly to object storage, outside the API prefix.
+  route(
+    'put',
+    '/files/:id/content',
+    ({ params }) => {
+      const file = storedFiles.get(params.id ?? '');
+      if (!file) throw notFound('File');
+      file.status = 'uploaded';
+      return { ok: true };
+    },
+    '',
+  ),
+
+  route('post', '/files/:id/complete', ({ params, request }) => {
+    requireUser(request);
+    const file = storedFiles.get(params.id ?? '');
+    if (!file) throw notFound('File');
+    file.status = 'complete';
+    return { ...file, url: file.publicUrl };
+  }),
+
+  route('get', '/files', ({ url, request }) => {
+    requireUser(request);
+    const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
+    const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 20));
+    const purpose = url.searchParams.get('purpose');
+    const resourceId = url.searchParams.get('resourceId');
+    const files = [...storedFiles.values()].filter(
+      (f) => (!purpose || f.purpose === purpose) && (!resourceId || f.resourceId === resourceId),
+    );
+    const start = (page - 1) * limit;
+    return {
+      files: files.slice(start, start + limit),
+      meta: { page, limit, total: files.length, totalPages: Math.ceil(files.length / limit) },
+    };
+  }),
+
+  route('get', '/files/:id/download', ({ params, request }) => {
+    requireUser(request);
+    const file = storedFiles.get(params.id ?? '');
+    if (!file) throw notFound('File');
+    return { url: file.publicUrl, expiresAt: new Date(Date.now() + 3600_000).toISOString() };
+  }),
+
+  route('delete', '/files/:id', ({ params, request }) => {
+    requireUser(request);
+    storedFiles.delete(params.id ?? '');
+    return { id: params.id, deleted: true };
+  }),
+
+  route('get', '/catalog/offers/:id/images', ({ params }) => {
+    const product = getDb().products.find((p) => p.id === params.id || p.slug === params.id);
+    if (!product) throw notFound('Offer');
+    return { images: product.images };
+  }),
+
+  route('get', '/catalog/products/:id/images', ({ params }) => {
+    const product = getDb().products.find((p) => p.id === params.id || p.slug === params.id);
+    if (!product) throw notFound('Product');
+    return { images: product.images };
+  }),
+];
+
 /** All backend-native mock handlers, for registration in the MSW handler list. */
 export const backendHandlers = [
   ...healthHandlers,
@@ -749,4 +860,5 @@ export const backendHandlers = [
   ...inventoryHandlers,
   ...reservationHandlers,
   ...orderHandlers,
+  ...fileHandlers,
 ];

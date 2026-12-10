@@ -3,7 +3,6 @@ import { BadgeCheck } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 
-
 import { AddToCartButton } from './add-to-cart-button';
 import { Price } from './price';
 import { RatingStars } from './rating-stars';

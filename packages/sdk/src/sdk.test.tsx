@@ -5,6 +5,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { useBackendUploadFile } from './hooks/backend';
 import { useAddresses, useDeleteAddress, useInfiniteProducts, useProducts } from './hooks/public';
 import {
   formatCardNumber,
@@ -326,5 +327,31 @@ describe('transformBackendPagination', () => {
       pagination: { page: 3, limit: 2, hasMore: false },
     });
     expect(last.meta).toMatchObject({ page: 3, pageSize: 2, total: 5, totalPages: 3 });
+  });
+});
+
+describe('files presigned upload (R2)', () => {
+  it('uploads via create -> PUT -> complete and returns the public URL', async () => {
+    await loginAs('ibrahim@mitdrone.test');
+    const { result } = renderHook(() => useBackendUploadFile(), { wrapper: wrapper() });
+    const file = new File(['fake-png-bytes'], 'drone.png', { type: 'image/png' });
+
+    let uploaded!: { id: string; url: string };
+    await act(async () => {
+      uploaded = await result.current.mutateAsync({
+        file,
+        purpose: 'PRODUCT_IMAGE',
+        resourceId: '11111111-1111-1111-1111-111111111111',
+      });
+    });
+
+    expect(uploaded.id).toMatch(/^file_/);
+    expect(uploaded.url).toContain('images.mitdrone.example');
+
+    const list = (await api.backend.files.list({
+      purpose: 'PRODUCT_IMAGE',
+      resourceId: '11111111-1111-1111-1111-111111111111',
+    })) as { files: { id: string; status: string }[] };
+    expect(list.files.some((f) => f.id === uploaded.id && f.status === 'complete')).toBe(true);
   });
 });
