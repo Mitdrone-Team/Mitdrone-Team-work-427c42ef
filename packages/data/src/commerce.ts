@@ -11,6 +11,7 @@ import type {
   DisputeStatus,
   LedgerEntry,
   Manufacturer,
+  Offer,
   Order,
   OrderItem,
   OrderStatus,
@@ -802,6 +803,53 @@ export function countCategoryProducts(categories: Category[], products: Product[
       (p) => p.status === 'active' && p.categoryIds.includes(category.id),
     ).length;
   }
+}
+
+/* ------------------------------------------------------------------- offers */
+
+export function buildOffers(vendors: Vendor[], products: Product[]): Offer[] {
+  const offers: Offer[] = [];
+
+  for (const product of products) {
+    if (product.status !== 'active') continue;
+
+    const vendor = vendors.find((v) => v.id === product.vendorId);
+    if (!vendor || vendor.status !== 'approved') continue;
+
+    // Create SALE offer
+    if (product.listingType === 'sale') {
+      offers.push({
+        id: `offer_${product.id}_sale`,
+        organizationId: vendor.id,
+        productId: product.id,
+        mode: 'SALE',
+        amountMinor: String(Math.round(product.price.amount * 100)),
+        currency: product.price.currency,
+        rateUnit: 'each',
+        status: 'PUBLISHED',
+        createdAt: product.createdAt,
+        updatedAt: product.updatedAt,
+      } as Offer);
+    }
+
+    // Create RENTAL offer
+    if (product.listingType === 'rent' && product.rental) {
+      offers.push({
+        id: `offer_${product.id}_rental`,
+        organizationId: vendor.id,
+        productId: product.id,
+        mode: 'RENTAL',
+        amountMinor: String(Math.round(product.rental.daily.amount * 100)),
+        currency: product.rental.daily.currency,
+        rateUnit: 'day',
+        status: 'PUBLISHED',
+        createdAt: product.createdAt,
+        updatedAt: product.updatedAt,
+      } as Offer);
+    }
+  }
+
+  return offers;
 }
 
 /* -------------------------------------------------------------------- orders */

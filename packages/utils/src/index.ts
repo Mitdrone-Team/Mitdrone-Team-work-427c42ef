@@ -1,4 +1,5 @@
 export * from './constants';
+export * from './chart-money';
 export * from './format-currency';
 export * from './format-date';
 export * from './slugify';

@@ -2,13 +2,12 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ChangePasswordForm, useAuth } from '@mitdrone/auth';
-import { api, getErrorMessage, useUpdateProfile } from '@mitdrone/sdk';
+import { api, getErrorMessage, useUpdateProfile, applyApiError } from '@mitdrone/sdk';
 import { Button, Form, Input, Label, toast } from '@mitdrone/ui';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { RootError, TextField } from '@/components/forms/fields';
-import { applyApiError } from '@/lib/forms';
 
 const schema = z.object({
   name: z.string().min(2, 'Enter your full name'),

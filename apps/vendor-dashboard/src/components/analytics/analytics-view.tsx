@@ -25,15 +25,15 @@ import {
   TableHeader,
   TableRow,
 } from '@mitdrone/ui';
-import { downloadCsv, formatMoney } from '@mitdrone/utils';
+import { downloadCsv, formatMoney, compactNaira, toNairaSeries } from '@mitdrone/utils';
 import { Download, Percent, ReceiptText, ShoppingBag, TrendingUp } from 'lucide-react';
 
-import { compactNaira, toNairaSeries } from '@/lib/money';
-import { useUrlState } from '@/lib/url';
 
 import { BarSeriesChart, DonutChart, TimeSeriesChart } from '../dashboard/lazy-charts';
 
 import type { VendorAnalytics } from '@mitdrone/types';
+
+import { useUrlState } from '@/lib/url';
 
 const RANGES: { value: VendorAnalytics['range']; label: string }[] = [
   { value: '7d', label: 'Last 7 days' },

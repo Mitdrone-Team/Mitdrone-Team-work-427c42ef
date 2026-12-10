@@ -126,11 +126,13 @@ export const backendEndpoints = (c: ApiClient) => ({
 
   /* ---------------------------------------------------------- organizations */
   organizations: {
-    list: (query: { page?: number; limit?: number } = {}) =>
+    list: (query: { page?: number; limit?: number } = {}, options?: { signal?: AbortSignal }) =>
       c.request<unknown>('GET', backendRoutes.organizations.list, {
         query,
+        ...options,
       }),
-    detail: (id: string) => c.request<unknown>('GET', backendRoutes.organizations.detail(id)),
+    detail: (id: string, options?: { signal?: AbortSignal }) =>
+      c.request<unknown>('GET', backendRoutes.organizations.detail(id), options),
     apply: (body: ApplicationDto) =>
       c.request<unknown>('POST', backendRoutes.organizations.applications, {
         body,
@@ -181,16 +183,19 @@ export const backendEndpoints = (c: ApiClient) => ({
         page?: number;
         limit?: number;
       } = {},
-    ) => c.request<unknown>('GET', backendRoutes.catalog.offers, { query }),
-    products: (query: { page?: number; limit?: number } = {}) =>
-      c.request<unknown>('GET', backendRoutes.catalog.products, { query }),
+      options?: { signal?: AbortSignal },
+    ) => c.request<unknown>('GET', backendRoutes.catalog.offers, { query, ...options }),
+    products: (query: { page?: number; limit?: number } = {}, options?: { signal?: AbortSignal }) =>
+      c.request<unknown>('GET', backendRoutes.catalog.products, { query, ...options }),
     availability: (
       offerId: string,
       query?: {
         startsAt?: string;
         endsAt?: string;
       },
-    ) => c.request<unknown>('GET', backendRoutes.catalog.availability(offerId), { query }),
+      options?: { signal?: AbortSignal },
+    ) =>
+      c.request<unknown>('GET', backendRoutes.catalog.availability(offerId), { query, ...options }),
   },
 
   /* ------------------------------------------------------------ vendor offers */
@@ -202,9 +207,11 @@ export const backendEndpoints = (c: ApiClient) => ({
         limit?: number;
         status?: string;
       } = {},
+      options?: { signal?: AbortSignal },
     ) =>
       c.request<unknown>('GET', backendRoutes.vendorOffers.list(organizationId), {
         query,
+        ...options,
       }),
     create: (organizationId: string, body: CreateOfferDto) =>
       c.request<unknown>('POST', backendRoutes.vendorOffers.create(organizationId), {
@@ -342,8 +349,8 @@ export const backendEndpoints = (c: ApiClient) => ({
 
   /* ------------------------------------------------------------------- orders */
   orders: {
-    list: (query: { page?: number; limit?: number } = {}) =>
-      c.request<unknown>('GET', backendRoutes.orders.list, { query }),
+    list: (query: { page?: number; limit?: number } = {}, options?: { signal?: AbortSignal }) =>
+      c.request<unknown>('GET', backendRoutes.orders.list, { query, ...options }),
     create: (body: CreateOrderDto, idempotencyKey?: string) =>
       c.request<unknown>(
         'POST',
@@ -353,7 +360,8 @@ export const backendEndpoints = (c: ApiClient) => ({
           idempotencyHeaders(idempotencyKey ?? generateIdempotencyKey()),
         ),
       ),
-    detail: (id: string) => c.request<unknown>('GET', backendRoutes.orders.detail(id)),
+    detail: (id: string, options?: { signal?: AbortSignal }) =>
+      c.request<unknown>('GET', backendRoutes.orders.detail(id), options),
     cancel: (id: string) =>
       c.request<unknown>('POST', backendRoutes.orders.cancel(id), { csrf: true }),
     initializePayment: (id: string) =>

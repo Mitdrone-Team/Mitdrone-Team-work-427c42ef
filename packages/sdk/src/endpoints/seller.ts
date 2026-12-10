@@ -26,6 +26,20 @@ import type { ApiClient } from '../client';
 type OrderQuery = PageParams & { status?: OrderStatus };
 type ProductQuery = PageParams & { status?: ProductStatus; kind?: string };
 
+/**
+ * Vendor dashboard endpoints.
+ *
+ * NOTE (backend integration): the live backend OpenAPI spec has NO equivalent
+ * for most `seller.*` flows — see docs/backend-integration-matrix.md
+ * ("Endpoints in frontend with NO backend equivalent": seller.*). The backend
+ * offers organization-scoped offer/stock endpoints (see `backendEndpoints`),
+ * but there is no vendor order list/detail/status-transition endpoint, no
+ * product CRUD with full form fields (offers only reference an existing
+ * `productId`), no inventory list, and no organization settings update.
+ * Composing these dashboard flows from backend calls proved lossy (status,
+ * SKU/inventory, tracking transitions were dropped), so they stay on the
+ * frontend seller routes until the backend exposes matching endpoints.
+ */
 /** Form values use major units (₦). The API stores minor units (kobo). The mock accepts major units too. */
 export const sellerEndpoints = (c: ApiClient) => {
   const p = (vendorId: string, extra: Record<string, string> = {}) => ({

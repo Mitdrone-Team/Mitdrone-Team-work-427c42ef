@@ -23,11 +23,9 @@ import {
   Skeleton,
   StatusBadge,
 } from '@mitdrone/ui';
-import { formatDate, formatMoney } from '@mitdrone/utils';
+import { formatDate, formatMoney, compactNaira, toNairaSeries } from '@mitdrone/utils';
 import { AlertTriangle, CreditCard, Package, Percent, ShoppingBag, Wallet } from 'lucide-react';
 import Link from 'next/link';
-
-import { compactNaira, toNairaSeries } from '@/lib/money';
 
 import { TimeSeriesChart } from './lazy-charts';
 
@@ -56,12 +54,12 @@ export function Overview({
         actions={
           <>
             {backendHealth ? (
-              <span className="flex items-center gap-1 text-xs text-muted-foreground">
+              <span className="text-muted-foreground flex items-center gap-1 text-xs">
                 {backendHealth.service === 'mitdrone-backend' ? '●' : '○'}
                 {backendHealth.status === 'ok' ? 'Backend live' : 'Backend degraded'}
               </span>
             ) : (
-              <span className="flex items-center gap-1 text-xs text-muted-foreground">
+              <span className="text-muted-foreground flex items-center gap-1 text-xs">
                 ○ Backend unavailable
               </span>
             )}

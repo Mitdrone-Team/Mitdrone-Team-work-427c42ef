@@ -1,7 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { api } from '@mitdrone/sdk';
+import { api, applyApiError } from '@mitdrone/sdk';
 import {
   resetPasswordSchema,
   verifyEmailSchema,
@@ -15,7 +15,6 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { RootError, TextField } from '@/components/forms/fields';
-import { applyApiError } from '@/lib/forms';
 
 const verificationFormSchema = verifyEmailSchema.extend({
   email: z.string().email('Enter a valid email address'),

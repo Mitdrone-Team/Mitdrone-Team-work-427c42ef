@@ -17,18 +17,19 @@ import {
   PageHeader,
   Switch,
   toast,
+  useDebouncedValue,
 } from '@mitdrone/ui';
 import { Search } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 
-import { useDebouncedValue } from '@/lib/hooks';
-import { useUrlState } from '@/lib/url';
 
 import { AssetActions, CreateAssetButton, type AssetRow } from './asset-actions';
 
 import type { Product } from '@mitdrone/types';
 import type { ColumnDef } from '@tanstack/react-table';
+
+import { useUrlState } from '@/lib/url';
 
 type AssetProductRow = Product & AssetRow;
 
@@ -153,32 +154,37 @@ export function InventoryTable({
     ...(lowStock ? { lowStock: true } : {}),
     ...(url.get('q') ? { q: url.get('q') as string } : {}),
   });
-  const inventory = useBackend && v
-    ? (() => {
-        const raw = backend.data as unknown as
-          | { data?: unknown[]; assets?: unknown[]; meta?: { page?: number; pageSize?: number; total?: number; totalPages?: number } }
-          | unknown[]
-          | undefined;
-        const rowsRaw = Array.isArray(raw) ? raw : (raw?.data ?? raw?.assets ?? []);
-        const rows = rowsRaw.map(normalizeAssetRow);
-        const meta = !Array.isArray(raw) ? raw?.meta : undefined;
-        return {
-          data: {
-            data: rows,
-            meta: {
-              page: meta?.page ?? url.page,
-              pageSize: meta?.pageSize ?? 15,
-              total: meta?.total ?? rows.length,
-              totalPages: meta?.totalPages ?? 1,
+  const inventory =
+    useBackend && v
+      ? (() => {
+          const raw = backend.data as unknown as
+            | {
+                data?: unknown[];
+                assets?: unknown[];
+                meta?: { page?: number; pageSize?: number; total?: number; totalPages?: number };
+              }
+            | unknown[]
+            | undefined;
+          const rowsRaw = Array.isArray(raw) ? raw : (raw?.data ?? raw?.assets ?? []);
+          const rows = rowsRaw.map(normalizeAssetRow);
+          const meta = !Array.isArray(raw) ? raw?.meta : undefined;
+          return {
+            data: {
+              data: rows,
+              meta: {
+                page: meta?.page ?? url.page,
+                pageSize: meta?.pageSize ?? 15,
+                total: meta?.total ?? rows.length,
+                totalPages: meta?.totalPages ?? 1,
+              },
             },
-          },
-          isPending: backend.isPending,
-          isError: backend.isError,
-          error: backend.error as Error | null,
-          refetch: backend.refetch,
-        };
-      })()
-    : mock;
+            isPending: backend.isPending,
+            isError: backend.isError,
+            error: backend.error as Error | null,
+            refetch: backend.refetch,
+          };
+        })()
+      : mock;
 
   const columns = useMemo<ColumnDef<Product>[]>(
     () => [

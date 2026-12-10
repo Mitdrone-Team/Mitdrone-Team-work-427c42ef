@@ -1,7 +1,11 @@
+import { COUPONS } from '@mitdrone/data';
 import { z } from 'zod';
 
-import { getDb } from '../db';
-import { notFound, readBody, route } from '../http';
+import { getDb, nextId } from '../db';
+import { ApiError, created, notFound, readBody, requireUser, route } from '../http';
+import { isCustomer, sortNewest } from '../lib';
+
+import type { Address, Money, Order } from '@mitdrone/types';
 
 const passthrough = z.object({}).passthrough();
 
@@ -15,21 +19,75 @@ export const healthHandlers = [
 /* ------------------------------------------------------- organizations */
 
 export const organizationHandlers = [
-  route('get', '/organizations', () => ({
-    organizations: getDb().vendors.map((o) => ({
+  route('get', '/organizations', ({ url }) => {
+    const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
+    const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 20));
+    const orgs = getDb().vendors.map((o) => ({
       id: o.id,
       name: o.name,
       slug: o.slug,
-      status: o.status,
-      kind: o.type,
+      businessType: o.type.toUpperCase().replace('_', '_'),
+      status: o.status.toUpperCase().replace('APPROVED', 'ACTIVE'),
+      description: o.description,
+      logoUrl: o.logoUrl,
+      bannerUrl: o.bannerUrl,
+      email: o.email,
+      phone: o.phone,
+      website: o.website,
+      city: o.city,
+      state: o.state,
+      country: o.country,
+      verified: o.verified,
+      rating: o.rating,
+      reviewCount: o.reviewCount,
+      productCount: o.productCount,
+      commissionRate: o.commissionRate,
+      ownerId: o.ownerId,
+      shipping: o.shipping,
+      returnPolicy: o.returnPolicy,
+      bank: o.bank,
+      kycStatus: o.kycStatus,
       createdAt: o.createdAt,
-    })),
-  })),
+      updatedAt: o.updatedAt,
+    }));
+    const start = (page - 1) * limit;
+    return {
+      organizations: orgs.slice(start, start + limit),
+      meta: { page, limit, total: orgs.length, totalPages: Math.ceil(orgs.length / limit) },
+    };
+  }),
 
   route('get', '/organizations/:id', ({ params }) => {
     const org = getDb().vendors.find((o) => o.id === params.id);
     if (!org) throw notFound('Organization');
-    return org;
+    return {
+      id: org.id,
+      name: org.name,
+      slug: org.slug,
+      businessType: org.type.toUpperCase().replace('_', '_'),
+      status: org.status.toUpperCase().replace('APPROVED', 'ACTIVE'),
+      description: org.description,
+      logoUrl: org.logoUrl,
+      bannerUrl: org.bannerUrl,
+      email: org.email,
+      phone: org.phone,
+      website: org.website,
+      city: org.city,
+      state: org.state,
+      country: org.country,
+      verified: org.verified,
+      rating: org.rating,
+      reviewCount: org.reviewCount,
+      productCount: org.productCount,
+      commissionRate: org.commissionRate,
+      ownerId: org.ownerId,
+      shipping: org.shipping,
+      returnPolicy: org.returnPolicy,
+      bank: org.bank,
+      kycStatus: org.kycStatus,
+      createdAt: org.createdAt,
+      updatedAt: org.updatedAt,
+    };
   }),
 
   route('post', '/organizations/applications', async ({ request }) => {
@@ -93,17 +151,46 @@ export const catalogBackendHandlers = [
   route('get', '/catalog/offers', ({ url }) => {
     const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
     const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 20));
-    const offers = getDb().products
-      .filter((p) => p.status === 'active')
+    const mode = url.searchParams.get('mode') as 'SALE' | 'RENTAL' | null;
+    const offers = getDb()
+      .products.filter((p) => p.status === 'active')
+      .filter(
+        (p) =>
+          !mode ||
+          (mode === 'SALE' && p.listingType === 'sale') ||
+          (mode === 'RENTAL' && p.listingType === 'rent'),
+      )
       .map((p) => ({
         id: p.id,
+        slug: p.slug,
         organizationId: p.vendorId,
         productId: p.id,
-        mode: 'SALE',
-        amountMinor: p.price.amount.toString(),
+        mode: p.listingType === 'rent' ? 'RENTAL' : 'SALE',
+        amountMinor: String(Math.round(p.price.amount * 100)),
         currency: p.price.currency,
+        title: p.title,
+        description: p.description,
+        shortDescription: p.shortDescription,
+        kind: p.kind.toUpperCase(),
+        condition: p.condition.toUpperCase(),
         status: 'PUBLISHED',
+        brand: p.brand,
+        categoryIds: p.categoryIds,
+        images: p.images,
+        compareAtPrice: p.compareAtPrice,
+        rental: p.rental,
+        variants: p.variants,
+        inventory: p.inventory,
+        specs: p.specs,
+        tags: p.tags,
+        rating: p.rating,
+        reviewCount: p.reviewCount,
+        salesCount: p.salesCount,
+        featured: p.featured,
+        dealEndsAt: p.dealEndsAt,
+        moderationNote: p.moderationNote,
         createdAt: p.createdAt,
+        updatedAt: p.updatedAt,
       }));
     const start = (page - 1) * limit;
     return {
@@ -123,17 +210,39 @@ export const vendorOfferHandlers = [
   route('get', '/organizations/:organizationId/offers', ({ params, url }) => {
     const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
     const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 20));
-    const offers = getDb().products
-      .filter((p) => p.vendorId === params.organizationId)
+    const offers = getDb()
+      .products.filter((p) => p.vendorId === params.organizationId)
       .map((p) => ({
         id: p.id,
+        slug: p.slug,
         organizationId: p.vendorId,
         productId: p.id,
-        mode: 'SALE',
-        amountMinor: p.price.amount.toString(),
+        mode: p.listingType === 'rent' ? 'RENTAL' : 'SALE',
+        amountMinor: String(Math.round(p.price.amount * 100)),
         currency: p.price.currency,
+        title: p.title,
+        description: p.description,
+        shortDescription: p.shortDescription,
+        kind: p.kind.toUpperCase(),
+        condition: p.condition.toUpperCase(),
         status: 'PUBLISHED',
+        brand: p.brand,
+        categoryIds: p.categoryIds,
+        images: p.images,
+        compareAtPrice: p.compareAtPrice,
+        rental: p.rental,
+        variants: p.variants,
+        inventory: p.inventory,
+        specs: p.specs,
+        tags: p.tags,
+        rating: p.rating,
+        reviewCount: p.reviewCount,
+        salesCount: p.salesCount,
+        featured: p.featured,
+        dealEndsAt: p.dealEndsAt,
+        moderationNote: p.moderationNote,
         createdAt: p.createdAt,
+        updatedAt: p.updatedAt,
       }));
     const start = (page - 1) * limit;
     return {
@@ -157,10 +266,14 @@ export const vendorOfferHandlers = [
     return { id: params.id, organizationId: params.organizationId, status: 'SUBMITTED' };
   }),
 
-  route('post', '/organizations/:organizationId/offers/:id/archive', async ({ params, request }) => {
-    await readBody(request, passthrough);
-    return { id: params.id, organizationId: params.organizationId, status: 'ARCHIVED' };
-  }),
+  route(
+    'post',
+    '/organizations/:organizationId/offers/:id/archive',
+    async ({ params, request }) => {
+      await readBody(request, passthrough);
+      return { id: params.id, organizationId: params.organizationId, status: 'ARCHIVED' };
+    },
+  ),
 ];
 
 /* ------------------------------------------------------ staff catalog */
@@ -242,21 +355,17 @@ export const inventoryHandlers = [
     },
   ),
 
-  route(
-    'get',
-    '/organizations/:organizationId/offers/:offerId/rental-terms',
-    ({ params }) => {
-      return {
-        organizationId: params.organizationId,
-        offerId: params.offerId,
-        preparationMinutes: 60,
-        returnBufferMinutes: 120,
-        minimumDurationMinutes: 60,
-        maximumDurationMinutes: 525600,
-        expectedVersion: 1,
-      };
-    },
-  ),
+  route('get', '/organizations/:organizationId/offers/:offerId/rental-terms', ({ params }) => {
+    return {
+      organizationId: params.organizationId,
+      offerId: params.offerId,
+      preparationMinutes: 60,
+      returnBufferMinutes: 120,
+      minimumDurationMinutes: 60,
+      maximumDurationMinutes: 525600,
+      expectedVersion: 1,
+    };
+  }),
 
   route(
     'put',
@@ -275,8 +384,8 @@ export const inventoryHandlers = [
   route('get', '/organizations/:organizationId/assets', ({ params, url }) => {
     const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
     const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 20));
-    const assets = getDb().products
-      .filter((p) => p.vendorId === params.organizationId)
+    const assets = getDb()
+      .products.filter((p) => p.vendorId === params.organizationId)
       .map((p) => ({
         id: p.id,
         organizationId: p.vendorId,
@@ -316,50 +425,281 @@ export const inventoryHandlers = [
   }),
 ];
 
+const createHoldSchema = z.object({
+  offerId: z.string(),
+  expectedOfferVersion: z.number().optional(),
+  quantity: z.number().int().min(1).max(50),
+  startsAt: z.string().optional(),
+  endsAt: z.string().optional(),
+  expectedTermsVersion: z.number().optional(),
+  couponCode: z.string().optional(),
+});
+
+interface HeldReservationItem {
+  id: string;
+  productId: string;
+  vendorId: string;
+  title: string;
+  slug: string;
+  imageUrl?: string;
+  unitPrice: Money;
+  quantity: number;
+  maxQuantity: number;
+}
+
+interface HeldReservation {
+  id: string;
+  status: string;
+  items: HeldReservationItem[];
+  subtotalMinor: string;
+  shippingMinor: string;
+  taxMinor: string;
+  discountMinor: string;
+  totalMinor: string;
+  currency: string;
+  couponCode?: string;
+}
+
+/** Reservations created via POST /reservations, keyed by id, until ordered or released. */
+const heldReservations = new Map<string, HeldReservation>();
+
 /* -------------------------------------------------------- reservations */
 
 export const reservationHandlers = [
   route('get', '/reservations', ({ url }) => {
     const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
     const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 20));
+    const reservations = [...heldReservations.values()];
+    const start = (page - 1) * limit;
     return {
-      reservations: [],
-      meta: { page, limit, total: 0, totalPages: 0 },
+      reservations: reservations.slice(start, start + limit),
+      meta: {
+        page,
+        limit,
+        total: reservations.length,
+        totalPages: Math.ceil(reservations.length / limit),
+      },
     };
   }),
 
   route('post', '/reservations', async ({ request }) => {
-    await readBody(request, passthrough);
-    return { id: `res_${Date.now()}`, status: 'held' };
+    const body = await readBody(request, createHoldSchema);
+    const db = getDb();
+
+    // Find the product/offer
+    const product = db.products.find((p) => p.id === body.offerId && p.status === 'active');
+    if (!product) throw notFound('Product');
+
+    const stock = product.inventory.quantity;
+    if (body.quantity > stock) {
+      throw new ApiError(409, 'insufficient_stock', `Only ${stock} left of ${product.title}`, {
+        items: [`${product.title}: only ${stock} in stock`],
+      });
+    }
+
+    const currency = 'NGN' as const;
+    const unitPrice = product.price;
+    const subtotal = unitPrice.amount * body.quantity;
+
+    // Calculate shipping
+    const vendor = db.vendors.find((v) => v.id === product.vendorId);
+    const free = vendor?.shipping.freeShippingThreshold;
+    let shipping = 0;
+    if (!free || subtotal < free.amount) {
+      shipping = vendor?.shipping.flatRate?.amount ?? db.settings.shippingFlatRate.amount;
+    }
+
+    // Calculate coupon discount
+    const coupon = body.couponCode ? COUPONS[body.couponCode.toUpperCase()] : undefined;
+    if (body.couponCode && !coupon) {
+      throw new ApiError(422, 'invalid_coupon', 'That coupon code is not valid');
+    }
+    const discount = coupon ? Math.round((subtotal * coupon.percent) / 100) : 0;
+
+    // Calculate tax
+    const tax = Math.round(subtotal * db.settings.taxRate);
+
+    const total = subtotal + shipping + tax - discount;
+    const m = (amount: number) => ({ amount, currency });
+    const reservation: HeldReservation = {
+      id: nextId('res'),
+      status: 'held',
+      items: [
+        {
+          id: `ci_${product.id}_base`,
+          productId: product.id,
+          vendorId: product.vendorId,
+          title: product.title,
+          slug: product.slug,
+          imageUrl: product.images[0]?.url,
+          unitPrice: m(unitPrice.amount),
+          quantity: body.quantity,
+          maxQuantity: stock,
+        },
+      ],
+      subtotalMinor: (subtotal * 100).toString(),
+      shippingMinor: (shipping * 100).toString(),
+      taxMinor: (tax * 100).toString(),
+      discountMinor: (discount * 100).toString(),
+      totalMinor: (total * 100).toString(),
+      currency,
+      couponCode: body.couponCode?.toUpperCase(),
+    };
+    heldReservations.set(reservation.id, reservation);
+    return reservation;
   }),
 
   route('get', '/reservations/:id', ({ params }) => {
-    return { id: params.id, status: 'held' };
+    return heldReservations.get(params.id ?? '') ?? { id: params.id, status: 'held' };
   }),
 
   route('post', '/reservations/:id/release', ({ params }) => {
+    const reservation = heldReservations.get(params.id ?? '');
+    if (reservation) reservation.status = 'released';
     return { id: params.id, status: 'released' };
   }),
 
   route('get', '/reservations/:id/checkout', ({ params }) => {
-    return { reservationId: params.id, totalMinor: '0', currency: 'NGN' };
+    const reservation = heldReservations.get(params.id ?? '');
+    if (!reservation) {
+      return { reservationId: params.id, totalMinor: '0', currency: 'NGN' };
+    }
+    return {
+      reservationId: params.id,
+      subtotalMinor: reservation.subtotalMinor,
+      shippingMinor: reservation.shippingMinor,
+      taxMinor: reservation.taxMinor,
+      discountMinor: reservation.discountMinor,
+      totalMinor: reservation.totalMinor,
+      currency: reservation.currency,
+    };
   }),
 ];
 
 /* ------------------------------------------------------------- orders */
 
+const createOrderSchema = z.object({
+  reservationId: z.string(),
+  expectedCheckoutTermsVersion: z.number().optional(),
+  expectedTotalMinor: z.string(),
+  currency: z.string().default('NGN'),
+});
+
+/** Builds and persists a full frontend Order from a held reservation (mock behaviour). */
+function orderFromReservation(
+  user: ReturnType<typeof requireUser>,
+  reservation: HeldReservation,
+): Order {
+  const db = getDb();
+  const now = new Date().toISOString();
+  const orderId = nextId('ord');
+  const paymentId = nextId('pay');
+  const currency = 'NGN' as const;
+  const money = (minor: string): Money => ({ amount: Number(minor) / 100, currency });
+  const items = reservation.items.map((i, k) => {
+    const product = db.products.find((p) => p.id === i.productId);
+    return {
+      id: `oi_${orderId}_${k + 1}`,
+      productId: i.productId,
+      vendorId: i.vendorId,
+      title: i.title,
+      ...(i.imageUrl ? { imageUrl: i.imageUrl } : {}),
+      sku: product?.inventory.sku ?? '',
+      unitPrice: i.unitPrice,
+      quantity: i.quantity,
+      total: { amount: i.unitPrice.amount * i.quantity, currency },
+    };
+  });
+  const vendorIds = [...new Set(items.map((i) => i.vendorId))];
+  const commission = items.reduce((sum, i) => {
+    const rate =
+      db.vendors.find((v) => v.id === i.vendorId)?.commissionRate ??
+      db.settings.defaultCommissionRate;
+    return sum + Math.round(i.unitPrice.amount * i.quantity * rate);
+  }, 0);
+  const savedAddress = isCustomer(user)
+    ? (user.addresses.find((a) => a.isDefault) ?? user.addresses[0])
+    : undefined;
+  const shippingAddress: Address = savedAddress ?? {
+    id: nextId('addr'),
+    fullName: user.name,
+    phone: user.phone ?? '',
+    line1: '',
+    city: '',
+    state: '',
+    postalCode: '',
+    country: 'NG',
+    isDefault: false,
+  };
+  const order: Order = {
+    id: orderId,
+    number: `MD-${1000 + db.orders.length}`,
+    customerId: user.id,
+    customerName: user.name,
+    customerEmail: user.email,
+    vendorIds,
+    items,
+    status: 'paid',
+    shippingAddress,
+    subtotal: money(reservation.subtotalMinor),
+    shipping: money(reservation.shippingMinor),
+    tax: money(reservation.taxMinor),
+    discount: money(reservation.discountMinor),
+    total: money(reservation.totalMinor),
+    commission: { amount: commission, currency },
+    paymentId,
+    timeline: [
+      { status: 'pending', at: now },
+      { status: 'paid', at: now },
+    ],
+    createdAt: now,
+    updatedAt: now,
+  };
+  for (const item of reservation.items) {
+    const product = db.products.find((p) => p.id === item.productId);
+    if (product) {
+      product.inventory.quantity -= item.quantity;
+      product.salesCount += item.quantity;
+    }
+  }
+  db.orders.unshift(order);
+  db.payments.unshift({
+    id: paymentId,
+    orderId,
+    amount: order.total,
+    status: 'succeeded',
+    method: 'card',
+    last4: '4242',
+    brand: 'visa',
+    providerReference: reservation.id,
+    createdAt: now,
+    updatedAt: now,
+  });
+  for (const vendorId of vendorIds) {
+    const owner = db.vendors.find((v) => v.id === vendorId)?.ownerId;
+    if (owner) {
+      db.notifications.unshift({
+        id: nextId('ntf'),
+        userId: owner,
+        type: 'order',
+        title: 'New order received',
+        body: `Order ${order.number} needs processing.`,
+        href: '/orders',
+        read: false,
+        createdAt: now,
+      });
+    }
+  }
+  heldReservations.delete(reservation.id);
+  return order;
+}
+
 export const orderHandlers = [
-  route('get', '/orders', ({ url }) => {
+  route('get', '/orders', ({ url, request }) => {
+    const user = requireUser(request);
     const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
     const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 20));
-    const orders = getDb().orders.map((o) => ({
-      id: o.id,
-      customerId: o.customerId,
-      totalMinor: o.total.amount.toString(),
-      currency: o.total.currency,
-      status: o.status,
-      createdAt: o.createdAt,
-    }));
+    const orders = sortNewest(getDb().orders.filter((o) => o.customerId === user.id));
     const start = (page - 1) * limit;
     return {
       orders: orders.slice(start, start + limit),
@@ -368,17 +708,32 @@ export const orderHandlers = [
   }),
 
   route('post', '/orders', async ({ request }) => {
-    await readBody(request, passthrough);
-    return { id: `order_${Date.now()}`, status: 'pending' };
+    const user = requireUser(request);
+    const body = await readBody(request, createOrderSchema);
+    const reservation = heldReservations.get(body.reservationId);
+    if (!reservation) throw notFound('Reservation');
+    if (reservation.status === 'released') {
+      throw new ApiError(409, 'reservation_released', 'This reservation was released');
+    }
+    if (String(body.expectedTotalMinor) !== String(reservation.totalMinor)) {
+      throw new ApiError(
+        409,
+        'total_mismatch',
+        `Expected total ${reservation.totalMinor} does not match reservation total`,
+      );
+    }
+    return created(orderFromReservation(user, reservation));
   }),
 
-  route('get', '/orders/:id', ({ params }) => {
-    const order = getDb().orders.find((o) => o.id === params.id);
+  route('get', '/orders/:id', ({ params, request }) => {
+    const user = requireUser(request);
+    const order = getDb().orders.find((o) => o.id === params.id && o.customerId === user.id);
     if (!order) throw notFound('Order');
     return order;
   }),
 
-  route('post', '/orders/:id/cancel', ({ params }) => {
+  route('post', '/orders/:id/cancel', ({ params, request }) => {
+    requireUser(request);
     return { id: params.id, status: 'cancelled' };
   }),
 ];

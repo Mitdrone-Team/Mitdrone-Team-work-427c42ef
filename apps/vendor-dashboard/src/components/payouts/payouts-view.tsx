@@ -3,6 +3,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useAuth } from '@mitdrone/auth';
 import {
+  applyApiError,
   getErrorMessage,
   useUpdateBank,
   useVendorBalance,
@@ -34,8 +35,6 @@ import { Clock, Landmark, PiggyBank, Wallet } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-
-import { applyApiError } from '@/lib/forms';
 
 import type { BankDetails, LedgerEntry, Payout } from '@mitdrone/types';
 import type { ColumnDef } from '@tanstack/react-table';

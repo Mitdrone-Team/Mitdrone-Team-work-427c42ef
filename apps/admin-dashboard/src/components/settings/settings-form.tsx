@@ -2,7 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ChangePasswordForm, useAuth } from '@mitdrone/auth';
-import { getErrorMessage, useAdminSettings, useUpdateSettings } from '@mitdrone/sdk';
+import { getErrorMessage, useAdminSettings, useUpdateSettings, applyApiError } from '@mitdrone/sdk';
 import {
   Button,
   Card,
@@ -30,8 +30,6 @@ import {
 import { formatDateTime } from '@mitdrone/utils';
 import { useForm, type Resolver } from 'react-hook-form';
 import { z } from 'zod';
-
-import { applyApiError } from '@/lib/forms';
 
 import type { CurrencyCode, PlatformSettings } from '@mitdrone/types';
 

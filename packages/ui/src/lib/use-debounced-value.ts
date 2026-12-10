@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
+/** Returns `value` debounced by `delayMs` — for search inputs that drive queries. */
 export function useDebouncedValue<T>(value: T, delayMs = 250): T {
   const [debounced, setDebounced] = useState(value);
   useEffect(() => {

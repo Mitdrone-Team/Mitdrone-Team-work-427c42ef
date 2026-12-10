@@ -8,7 +8,6 @@ import { useForm } from 'react-hook-form';
 
 import { AuthShell } from '@/components/auth/auth-shell';
 import { env } from '@/lib/env';
-import { applyApiError } from '@/lib/forms';
 
 function Form_() {
   const { login } = useAuth();

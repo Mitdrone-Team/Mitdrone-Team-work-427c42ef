@@ -1,12 +1,7 @@
 'use client';
 
 import { useAuth } from '@mitdrone/auth';
-import {
-  getErrorMessage,
-  useBackendOrders,
-  useBulkOrders,
-  useVendorOrders,
-} from '@mitdrone/sdk';
+import { getErrorMessage, useBackendOrders, useBulkOrders, useVendorOrders } from '@mitdrone/sdk';
 import {
   Button,
   ConfirmDialog,
@@ -26,17 +21,18 @@ import {
   SelectValue,
   StatusBadge,
   toast,
+  useDebouncedValue,
 } from '@mitdrone/ui';
 import { formatDate, formatMoney, ORDER_STATUS_LABELS } from '@mitdrone/utils';
 import { MoreHorizontal, Printer, Search, XCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 
-import { useDebouncedValue } from '@/lib/hooks';
-import { useUrlState } from '@/lib/url';
 
 import type { Order, OrderStatus } from '@mitdrone/types';
 import type { ColumnDef } from '@tanstack/react-table';
+
+import { useUrlState } from '@/lib/url';
 
 export function OrdersTable({
   useBackend = false,
@@ -62,15 +58,19 @@ export function OrdersTable({
     ...(status ? { status: status as OrderStatus } : {}),
     ...(url.get('q') ? { q: url.get('q') as string } : {}),
   });
-  const orders = useBackend && v
-    ? {
-        data: (backend.data as unknown as { data: Order[]; meta: { page: number; pageSize: number; total: number; totalPages: number } }) ?? { data: [], meta: { page: 1, pageSize: 10, total: 0, totalPages: 1 } },
-        isPending: backend.isPending,
-        isError: backend.isError,
-        error: backend.error as Error | null,
-        refetch: backend.refetch,
-      }
-    : mock;
+  const orders =
+    useBackend && v
+      ? {
+          data: (backend.data as unknown as {
+            data: Order[];
+            meta: { page: number; pageSize: number; total: number; totalPages: number };
+          }) ?? { data: [], meta: { page: 1, pageSize: 10, total: 0, totalPages: 1 } },
+          isPending: backend.isPending,
+          isError: backend.isError,
+          error: backend.error as Error | null,
+          refetch: backend.refetch,
+        }
+      : mock;
   const bulk = useBulkOrders(v ?? '');
   const [cancelIds, setCancelIds] = useState<{ ids: string[]; done: () => void }>();
 

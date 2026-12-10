@@ -13,6 +13,7 @@ import {
   toPaymentMethod,
   validateCard,
 } from './payments-mock';
+import { transformBackendPagination } from './transform';
 
 import {
   api,
@@ -235,5 +236,95 @@ describe('payments mock', () => {
     });
     expect(isMockStripeKey('pk_test_mitdrone_mock')).toBe(true);
     expect(isMockStripeKey('pk_test_51Abc')).toBe(false);
+  });
+});
+
+describe('checkout quote -> confirm (reservation based)', () => {
+  const shippingAddress = {
+    fullName: 'Ibrahim Musa',
+    phone: '08031234567',
+    line1: '12 Zaria Road',
+    city: 'Zaria',
+    state: 'Kaduna',
+    country: 'NG',
+  };
+
+  it('creates a fetchable paid order from the quote reservation', async () => {
+    await loginAs('ibrahim@mitdrone.test');
+    const products = await api.catalog.products({ kind: 'drone', pageSize: 1 });
+    const product = products.data[0]!;
+    const items = [{ productId: product.id, quantity: 1 }];
+
+    const quote = await api.checkout.quote({ items });
+    expect(quote.reservationIds).toHaveLength(1);
+    expect(quote.total.amount).toBeGreaterThan(0);
+
+    const order = await api.checkout.confirm({
+      items,
+      shippingAddress,
+      paymentIntentId: quote.reservationIds[0]!,
+      reservationId: quote.reservationIds[0]!,
+      reservationIds: quote.reservationIds,
+      expectedTotalMinor: String(Math.round(quote.total.amount * 100)),
+      paymentMethod: { last4: '4242', brand: 'visa' },
+    });
+    expect(order.status).toBe('paid');
+    expect(order.items).toHaveLength(1);
+    expect(order.total.amount).toBe(quote.total.amount);
+
+    const fetched = await api.me.order(order.id);
+    expect(fetched.id).toBe(order.id);
+
+    const mine = await api.me.orders();
+    expect(mine.data.some((o) => o.id === order.id)).toBe(true);
+
+    const paid = await api.me.orders({ status: 'paid' });
+    expect(paid.data.length).toBeGreaterThan(0);
+    expect(paid.data.every((o) => o.status === 'paid')).toBe(true);
+    expect(paid.data.some((o) => o.id === order.id)).toBe(true);
+  });
+
+  it('declines the 0002 test card before creating an order', async () => {
+    await loginAs('ibrahim@mitdrone.test');
+    const products = await api.catalog.products({ pageSize: 1 });
+    const product = products.data[0]!;
+    const items = [{ productId: product.id, quantity: 1 }];
+    const quote = await api.checkout.quote({ items });
+    await expect(
+      api.checkout.confirm({
+        items,
+        shippingAddress,
+        paymentIntentId: quote.reservationIds[0]!,
+        reservationId: quote.reservationIds[0]!,
+        paymentMethod: { last4: '0002' },
+      }),
+    ).rejects.toMatchObject({ status: 402, code: 'card_declined' });
+  });
+
+  it('404s cleanly for an unknown product slug', async () => {
+    await expect(api.catalog.product('no-such-product')).rejects.toMatchObject({
+      status: 404,
+      code: 'not_found',
+    });
+  });
+});
+
+describe('transformBackendPagination', () => {
+  it('handles the live { data, pagination: { hasMore } } shape', () => {
+    const page = transformBackendPagination<{ id: string }>({
+      data: [{ id: 'a' }, { id: 'b' }],
+      pagination: { page: 2, limit: 2, hasMore: true },
+    });
+    expect(page.data).toHaveLength(2);
+    expect(page.meta.page).toBe(2);
+    expect(page.meta.pageSize).toBe(2);
+    expect(page.meta.total).toBeGreaterThanOrEqual(5);
+    expect(page.meta.totalPages).toBeGreaterThanOrEqual(3);
+
+    const last = transformBackendPagination<{ id: string }>({
+      data: [{ id: 'c' }],
+      pagination: { page: 3, limit: 2, hasMore: false },
+    });
+    expect(last.meta).toMatchObject({ page: 3, pageSize: 2, total: 5, totalPages: 3 });
   });
 });

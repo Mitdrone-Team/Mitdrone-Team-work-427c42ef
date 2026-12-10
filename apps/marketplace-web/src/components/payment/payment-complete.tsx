@@ -12,7 +12,6 @@ import type { CurrencyCode, VerifyPaymentResponse } from '@mitdrone/types';
 
 import { lookupOrderId } from '@/lib/paystack';
 
-
 type Phase =
   'checking' | 'mapping-missing' | 'signin-required' | 'succeeded' | 'pending' | 'review' | 'error';
 

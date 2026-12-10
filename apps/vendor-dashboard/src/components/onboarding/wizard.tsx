@@ -3,6 +3,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useAuth } from '@mitdrone/auth';
 import {
+  applyApiError,
   getErrorMessage,
   useSaveKyc,
   useSubmitKyc,
@@ -30,8 +31,6 @@ import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-
-import { applyApiError } from '@/lib/forms';
 
 import type { BankDetails, KYCDocumentType, Vendor, VendorKYC } from '@mitdrone/types';
 

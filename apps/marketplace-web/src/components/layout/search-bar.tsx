@@ -1,15 +1,13 @@
 'use client';
 
 import { useSearch } from '@mitdrone/sdk';
-import { Input } from '@mitdrone/ui';
+import { Input, useDebouncedValue } from '@mitdrone/ui';
 import { formatMoney } from '@mitdrone/utils';
 import { Loader2, Search } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-
-import { useDebouncedValue } from '@/lib/hooks';
 
 interface Option {
   id: string;

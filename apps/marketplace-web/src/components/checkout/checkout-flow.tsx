@@ -49,7 +49,6 @@ export function CheckoutFlow() {
   const coupon = useUiStore((s) => s.couponCode);
   const addresses = useAddresses();
   const addAddress = useAddAddress();
-  const createIntent = useCreatePaymentIntent();
   const confirm = useConfirmCheckout();
   const [step, setStep] = useState<0 | 1>(0);
   const [choice, setChoice] = useState<string>();
@@ -99,7 +98,7 @@ export function CheckoutFlow() {
     }
   }
 
-  const busy = createIntent.isPending || confirm.isPending;
+  const busy = confirm.isPending;
 
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_400px]">

@@ -1,7 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { api, getErrorMessage } from '@mitdrone/sdk';
+import { api, getErrorMessage, applyApiError } from '@mitdrone/sdk';
 import { registerSchema, type RegisterRequest, type RegistrationTerms } from '@mitdrone/types';
 import { Button, Form, toast } from '@mitdrone/ui';
 import Link from 'next/link';
@@ -13,7 +13,6 @@ import type { z } from 'zod';
 
 import { RootError, TextField } from '@/components/forms/fields';
 import { env } from '@/lib/env';
-import { applyApiError } from '@/lib/forms';
 
 type Input = z.input<typeof registerSchema>;
 

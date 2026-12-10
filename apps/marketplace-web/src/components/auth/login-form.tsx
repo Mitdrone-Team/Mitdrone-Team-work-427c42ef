@@ -2,6 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useAuth } from '@mitdrone/auth';
+import { applyApiError } from '@mitdrone/sdk';
 import { loginSchema, type LoginRequest } from '@mitdrone/types';
 import { Button, Form, toast } from '@mitdrone/ui';
 import Link from 'next/link';
@@ -10,7 +11,6 @@ import { useForm } from 'react-hook-form';
 
 import { RootError, TextField } from '@/components/forms/fields';
 import { env } from '@/lib/env';
-import { applyApiError } from '@/lib/forms';
 
 export function LoginForm() {
   const { login } = useAuth();
