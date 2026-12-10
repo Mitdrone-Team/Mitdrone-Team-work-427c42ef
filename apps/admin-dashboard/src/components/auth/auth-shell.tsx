@@ -1,10 +1,8 @@
 'use client';
 
-
-import { GuestOnly } from '@mitrone/auth';
-import { Skeleton } from '@mitrone/ui';
+import { GuestOnly } from '@mitdrone/auth';
+import { Skeleton } from '@mitdrone/ui';
 import Image from 'next/image';
-
 
 import type { ReactNode } from 'react';
 

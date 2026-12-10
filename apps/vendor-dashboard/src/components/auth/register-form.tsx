@@ -1,14 +1,12 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { api, getErrorMessage } from '@mitdrone/sdk';
+import { api, getErrorMessage, applyApiError } from '@mitdrone/sdk';
 import { registerSchema, type RegisterRequest, type RegistrationTerms } from '@mitdrone/types';
 import { Button, Form, RootError, TextField, toast } from '@mitdrone/ui';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useForm, type Resolver } from 'react-hook-form';
-
-import { applyApiError } from '@/lib/forms';
 
 import type { z } from 'zod';
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useAuth } from '@mitrone/auth';
+import { useAuth } from '@mitdrone/auth';
 import {
   api,
   getErrorMessage,
@@ -10,10 +10,9 @@ import {
   useAddresses,
   useCartQuote,
   useConfirmCheckout,
-  useCreatePaymentIntent,
-} from '@mitrone/sdk';
-import { Button, EmptyState, RadioGroup, RadioGroupItem, Skeleton, cn } from '@mitrone/ui';
-import { formatCurrency } from '@mitrone/utils';
+} from '@mitdrone/sdk';
+import { Button, EmptyState, RadioGroup, RadioGroupItem, Skeleton, cn } from '@mitdrone/ui';
+import { formatCurrency } from '@mitdrone/utils';
 import { ShoppingCart } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
@@ -25,15 +24,13 @@ import { AddressForm } from './address-form';
 import { MockCardForm } from './mock-card-form';
 
 import type { PaymentMethodInput } from './payment-types';
-import type { AddressInput } from '@mitrone/types';
+import type { AddressInput } from '@mitdrone/types';
 
 import { OrderSummary } from '@/components/cart/order-summary';
 import { env } from '@/lib/env';
 import { saveReferenceMapping } from '@/lib/paystack';
 import { useCartStore } from '@/stores/cart';
 import { useUiStore } from '@/stores/ui';
-
-
 
 // Stripe's JS is only downloaded when a real publishable key is configured.
 const StripeCardForm = dynamic(() => import('./stripe-card-form'), {
@@ -52,7 +49,6 @@ export function CheckoutFlow() {
   const coupon = useUiStore((s) => s.couponCode);
   const addresses = useAddresses();
   const addAddress = useAddAddress();
-  const createIntent = useCreatePaymentIntent();
   const confirm = useConfirmCheckout();
   const [step, setStep] = useState<0 | 1>(0);
   const [choice, setChoice] = useState<string>();
@@ -108,11 +104,20 @@ export function CheckoutFlow() {
     if (!shipping) return;
     setError(undefined);
     try {
-      const intent = await createIntent.mutateAsync({ items, shippingAddress: shipping });
+      // The backend orders from the reservation(s) behind the cart quote —
+      // there is no payment-intent step. The quote total is in major units;
+      // the order API expects minor units (kobo) as a string.
+      const reservationIds = quote.data?.reservationIds ?? [];
+      if (reservationIds.length === 0 || !quote.data) {
+        throw new Error('Your cart quote is unavailable. Please review your cart and try again.');
+      }
       const order = await confirm.mutateAsync({
         items,
         shippingAddress: shipping,
-        paymentIntentId: intent.id,
+        paymentIntentId: reservationIds[0]!,
+        reservationId: reservationIds[0]!,
+        reservationIds,
+        expectedTotalMinor: String(Math.round(quote.data.total.amount * 100)),
         paymentMethod: method,
         ...(coupon ? { couponCode: coupon } : {}),
       });
@@ -127,13 +132,13 @@ export function CheckoutFlow() {
       router.replace(`/account/orders/${order.id}?placed=1`);
     } catch (e) {
       setError({
-        message: getErrorMessage(e),
+        message: e instanceof Error && !isApiError(e) ? e.message : getErrorMessage(e),
         stock: isApiError(e) && e.code === 'insufficient_stock',
       });
     }
   }
 
-  const busy = createIntent.isPending || confirm.isPending;
+  const busy = confirm.isPending;
 
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_400px]">

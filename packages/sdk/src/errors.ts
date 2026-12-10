@@ -1,4 +1,5 @@
 import type { ApiErrorBody } from '@mitdrone/types';
+import type { FieldValues, Path, UseFormReturn } from 'react-hook-form';
 
 export class ApiClientError extends Error {
   readonly status: number;
@@ -41,4 +42,22 @@ export function getFieldErrors(error: unknown): Record<string, string> {
       messages[0] ? [[field, messages[0]]] : [],
     ),
   );
+}
+
+/**
+ * Maps an API error onto a React Hook Form form: field errors inline,
+ * everything else as a form-level ('root') message. Type-only dependency on
+ * react-hook-form — no runtime import.
+ */
+export function applyApiError<T extends FieldValues>(form: UseFormReturn<T>, error: unknown): void {
+  const fields = getFieldErrors(error);
+  const known = Object.keys(form.getValues());
+  let matched = false;
+  for (const [field, message] of Object.entries(fields)) {
+    if (known.includes(field)) {
+      form.setError(field as Path<T>, { message });
+      matched = true;
+    }
+  }
+  if (!matched) form.setError('root', { message: getErrorMessage(error) });
 }

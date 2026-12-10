@@ -134,7 +134,7 @@ describe('checkout', () => {
     });
     expect(order.status).toBe(201);
     expect(order.json['status']).toBe('paid');
-    const after = await call('GET', buildPath(routes.catalog.product, { idOrSlug: product.id }));
+    const after = await call('GET', buildPath(routes.catalog.product, { id: product.id }));
     expect(after.json['inventory'].quantity).toBe(product.inventory.quantity - 2);
   });
 

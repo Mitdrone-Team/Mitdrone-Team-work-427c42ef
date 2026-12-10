@@ -43,6 +43,7 @@ import {
   Skeleton,
   StatusBadge,
   toast,
+  useDebouncedValue,
 } from '@mitdrone/ui';
 import { formatMoney, formatRelative } from '@mitdrone/utils';
 import {
@@ -58,11 +59,11 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 
-import { useDebouncedValue } from '@/lib/hooks';
-import { useUrlState } from '@/lib/url';
 
 import type { Product, ProductStatus } from '@mitdrone/types';
 import type { ColumnDef } from '@tanstack/react-table';
+
+import { useUrlState } from '@/lib/url';
 
 const STATUSES: [string, string][] = [
   ['', 'All statuses'],
@@ -104,7 +105,11 @@ function normalizeBackendOfferRow(raw: unknown): BackendOfferRow {
   });
   const rawAmount = o.amountMinor ?? prod.amountMinor;
   let amount = Number(prod.price ?? 0);
-  if (typeof rawAmount === 'string' && rawAmount.trim() !== '' && !Number.isNaN(Number(rawAmount))) {
+  if (
+    typeof rawAmount === 'string' &&
+    rawAmount.trim() !== '' &&
+    !Number.isNaN(Number(rawAmount))
+  ) {
     amount = Number(rawAmount) / 100;
   } else if (typeof rawAmount === 'number') {
     amount = rawAmount / 100;
@@ -328,7 +333,12 @@ function BackendOfferActions({ orgId, offer }: { orgId: string; offer: BackendOf
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="t-prep">Preparation (min)</Label>
-                <Input id="t-prep" inputMode="numeric" value={prep} onChange={(e) => setPrep(e.target.value)} />
+                <Input
+                  id="t-prep"
+                  inputMode="numeric"
+                  value={prep}
+                  onChange={(e) => setPrep(e.target.value)}
+                />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="t-buffer">Return buffer (min)</Label>
@@ -409,22 +419,30 @@ export function ProductTable({
     ...(url.get('q') ? { q: url.get('q') as string } : {}),
   });
   const products = backendData
-    ? { data: backendData, meta: { page: url.page, pageSize: 10, total: backendData.length, totalPages: 1 }, isPending: false, isError: false, error: null, refetch: () => {} }
+    ? {
+        data: backendData,
+        meta: { page: url.page, pageSize: 10, total: backendData.length, totalPages: 1 },
+        isPending: false,
+        isError: false,
+        error: null,
+        refetch: () => {},
+      }
     : useBackend && v
-    ? (() => {
-        const raw = backend.data as unknown as { data?: unknown[]; offers?: unknown[] } | unknown[] | undefined;
-        const rowsRaw = Array.isArray(raw) ? raw : (raw?.data ?? raw?.offers ?? []);
-        const rows = rowsRaw.map(normalizeBackendOfferRow);
-        return {
-          data: rows,
-          meta: { page: url.page, pageSize: 10, total: rows.length, totalPages: 1 },
-          isPending: backend.isPending,
-          isError: backend.isError,
-          error: backend.error as Error | null,
-          refetch: backend.refetch,
-        };
-      })()
-    : mock;
+      ? (() => {
+          const raw = backend.data as unknown as
+            { data?: unknown[]; offers?: unknown[] } | unknown[] | undefined;
+          const rowsRaw = Array.isArray(raw) ? raw : (raw?.data ?? raw?.offers ?? []);
+          const rows = rowsRaw.map(normalizeBackendOfferRow);
+          return {
+            data: rows,
+            meta: { page: url.page, pageSize: 10, total: rows.length, totalPages: 1 },
+            isPending: backend.isPending,
+            isError: backend.isError,
+            error: backend.error as Error | null,
+            refetch: backend.refetch,
+          };
+        })()
+      : mock;
   const bulk = useBulkProducts(v ?? '');
   const del = useDeleteProduct(v ?? '');
   const [confirm, setConfirm] = useState<Confirm>();

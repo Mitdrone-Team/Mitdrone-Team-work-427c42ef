@@ -1,4 +1,5 @@
 export { cn } from './lib/cn';
+export { useDebouncedValue } from './lib/use-debounced-value';
 export * from './components/accordion';
 export * from './components/avatar';
 export * from './components/badge';

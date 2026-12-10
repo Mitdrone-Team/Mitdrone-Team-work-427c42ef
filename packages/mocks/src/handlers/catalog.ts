@@ -30,7 +30,7 @@ export const catalogHandlers = [
 
   route('get', routes.catalog.product, ({ params }) => {
     const db = getDb();
-    const key = params['idOrSlug'];
+    const key = params['id'];
     const product = db.products.find(
       (p) => (p.id === key || p.slug === key) && p.status === 'active',
     );

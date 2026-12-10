@@ -3,6 +3,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ChangePasswordForm, useAuth } from '@mitdrone/auth';
 import {
+  applyApiError,
   getErrorMessage,
   useBackendOrgAddMember,
   useBackendOrgRemoveMember,
@@ -38,8 +39,6 @@ import { NIGERIAN_STATES } from '@mitdrone/utils';
 import { useState } from 'react';
 import { useForm, type Resolver } from 'react-hook-form';
 import { z } from 'zod';
-
-import { applyApiError } from '@/lib/forms';
 
 import type { Vendor } from '@mitdrone/types';
 

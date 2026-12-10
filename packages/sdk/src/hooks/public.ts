@@ -54,7 +54,7 @@ export const useInfiniteProducts = (query: Omit<ProductQuery, 'page'> = {}) =>
 export const useProduct = (idOrSlug: string | undefined, o: Opts = {}) =>
   useQuery({
     queryKey: keys.catalog('product', idOrSlug),
-    queryFn: () => api.catalog.product(idOrSlug ?? ''),
+    queryFn: ({ signal }) => api.catalog.product(idOrSlug ?? '', { signal }),
     enabled: Boolean(idOrSlug) && (o.enabled ?? true),
   });
 

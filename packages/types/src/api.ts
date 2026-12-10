@@ -105,6 +105,8 @@ export const productFormSchema = z.object({
   quantity: z.coerce.number().int().min(0),
   lowStockThreshold: z.coerce.number().int().min(0).default(2),
   tags: z.array(z.string()).default([]),
+  /** Product ID (required for creating offers, optional when creating product first). */
+  productId: z.string().uuid().optional(),
 });
 export type ProductFormValues = z.infer<typeof productFormSchema>;
 
@@ -180,6 +182,25 @@ export interface CartQuoteRequest {
 }
 export interface ConfirmCheckoutRequest extends CreatePaymentIntentRequest {
   paymentIntentId: string;
+  /**
+   * Backend reservation to order from (returned as `id` by the cart quote).
+   * Takes precedence over `paymentIntentId`, which is retained only for
+   * backwards compatibility with the previous mock payment-intent flow.
+   */
+  reservationId?: string;
+  /**
+   * All reservations behind a multi-item cart quote (one per line). When
+   * more than one is given, one backend order is created per reservation
+   * (using each reservation's own checkout-quote total) and the first
+   * order is returned.
+   */
+  reservationIds?: string[];
+  /**
+   * Expected order total in minor currency units (kobo) as a string, taken
+   * from the cart quote. When omitted, the SDK reads it from the backend
+   * reservation checkout quote (`GET /reservations/{id}/checkout`).
+   */
+  expectedTotalMinor?: string;
   couponCode?: string;
   /** Mock only. A card ending 0002 is declined to demo the error path. */
   paymentMethod?: { last4?: string; brand?: string };

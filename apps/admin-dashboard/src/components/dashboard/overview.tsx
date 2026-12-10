@@ -21,12 +21,11 @@ import {
   Skeleton,
   StatusBadge,
 } from '@mitdrone/ui';
-import { formatDate, formatMoney } from '@mitdrone/utils';
+import { formatDate, formatMoney, compactNaira, toNairaSeries } from '@mitdrone/utils';
 import { Banknote, Gavel, ShoppingBag, Store, UserCheck } from 'lucide-react';
 import Link from 'next/link';
 
 import { TimeSeriesChart } from '@/components/common/lazy-charts';
-import { compactNaira, toNairaSeries } from '@/lib/money';
 
 function BackendBadge({
   backendHealth,
@@ -37,10 +36,14 @@ function BackendBadge({
 }) {
   if (!backendHealth) return null;
   return (
-    <span className="flex items-center gap-1 text-xs text-muted-foreground">
+    <span className="text-muted-foreground flex items-center gap-1 text-xs">
       {backendHealth.service === 'mitdrone-backend' ? '●' : '○'}
       {backendHealth.status === 'ok' ? 'Backend live' : 'Backend degraded'}
-      {backendReady === true ? ' · dependencies ready' : backendReady === false ? ' · dependencies unavailable' : null}
+      {backendReady === true
+        ? ' · dependencies ready'
+        : backendReady === false
+          ? ' · dependencies unavailable'
+          : null}
     </span>
   );
 }

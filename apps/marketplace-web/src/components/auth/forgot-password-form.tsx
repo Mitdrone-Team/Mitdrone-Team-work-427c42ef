@@ -1,7 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { api } from '@mitdrone/sdk';
+import { api, applyApiError } from '@mitdrone/sdk';
 import { Button, Form } from '@mitdrone/ui';
 import { MailCheck } from 'lucide-react';
 import Link from 'next/link';
@@ -10,7 +10,6 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { RootError, TextField } from '@/components/forms/fields';
-import { applyApiError } from '@/lib/forms';
 
 const schema = z.object({ email: z.string().email('Enter a valid email') });
 

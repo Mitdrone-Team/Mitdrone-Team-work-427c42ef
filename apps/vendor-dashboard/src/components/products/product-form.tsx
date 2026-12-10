@@ -3,6 +3,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useAuth } from '@mitdrone/auth';
 import {
+  applyApiError,
   getErrorMessage,
   isApiError,
   useCreateProduct,
@@ -39,12 +40,9 @@ import { useRouter } from 'next/navigation';
 import React from 'react';
 import { useForm, type Resolver } from 'react-hook-form';
 
-
 import { CategoryField, NumberField, TagsField } from './form-parts';
 
 import type { z } from 'zod';
-
-import { applyApiError } from '@/lib/forms';
 
 // TipTap is only downloaded on the pages that edit descriptions.
 const RichTextEditor = dynamic(() => import('./rich-text-editor'), {

@@ -7,7 +7,7 @@
  * backend-controlled; this map only correlates the callback to an order.
  */
 
-const STORAGE_KEY = 'mitrone.paystack.references';
+const STORAGE_KEY = 'mitdrone.paystack.references';
 
 type ReferenceMap = Record<string, string>;
 

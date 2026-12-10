@@ -3,6 +3,7 @@ import {
   applyAggregates,
   buildDisputes,
   buildFinance,
+  buildOffers,
   buildOrders,
   buildProducts,
   buildReviews,
@@ -32,6 +33,8 @@ import type {
   LiveSession,
   Manufacturer,
   Notification,
+  Offer,
+  Organization,
   Order,
   Payment,
   PlatformSettings,
@@ -51,12 +54,14 @@ import type {
 
 export interface Seed {
   users: User[];
+  organizations: Organization[];
   vendors: Vendor[];
   kyc: VendorKYC[];
   manufacturers: Manufacturer[];
   categories: Category[];
   serviceCategories: ServiceCategory[];
   products: Product[];
+  offers: Offer[];
   services: ServiceListing[];
   serviceRequests: ServiceRequest[];
   serviceQuotes: ServiceQuote[];
@@ -86,6 +91,7 @@ export function createSeed(): Seed {
   const users = buildUsers(vendors);
   const customers = users.filter((u): u is Customer => u.role === 'customer');
   const products = buildProducts(vendors, manufacturers);
+  const offers = buildOffers(vendors, products);
   const { orders, payments } = buildOrders(products, vendors, customers);
   const reviews = buildReviews(products, vendors, customers, orders);
   applyAggregates(products, vendors, manufacturers, reviews, orders);
@@ -96,12 +102,39 @@ export function createSeed(): Seed {
 
   return {
     users,
+    organizations: vendors.map((v) => ({
+      id: v.id,
+      slug: v.slug,
+      name: v.name,
+      businessType: mapVendorTypeToBusinessType(v.type),
+      status: mapVendorStatusToOrgStatus(v.status),
+      description: v.description,
+      email: v.email,
+      phone: v.phone,
+      website: v.website,
+      city: v.city,
+      state: v.state,
+      country: v.country,
+      verified: v.verified,
+      rating: v.rating,
+      reviewCount: v.reviewCount,
+      productCount: v.productCount,
+      commissionRate: v.commissionRate,
+      ownerId: v.ownerId,
+      shipping: v.shipping,
+      returnPolicy: v.returnPolicy,
+      bank: v.bank,
+      kycStatus: v.kycStatus,
+      createdAt: v.createdAt,
+      updatedAt: v.updatedAt,
+    })),
     vendors,
     kyc: buildKyc(vendors),
     manufacturers,
     categories,
     serviceCategories,
     products,
+    offers,
     services: buildServices(vendors),
     serviceRequests: requests,
     serviceQuotes: quotes,
@@ -120,4 +153,42 @@ export function createSeed(): Seed {
     settings: buildSettings(),
     auditLogs: buildAuditLogs(),
   };
+}
+
+function mapVendorTypeToBusinessType(
+  type: Vendor['type'],
+): 'INDIVIDUAL_SELLER' | 'REGISTERED_COMPANY' | 'DISTRIBUTOR' | 'MANUFACTURER' {
+  switch (type) {
+    case 'individual_seller':
+      return 'INDIVIDUAL_SELLER';
+    case 'dealer':
+      return 'DISTRIBUTOR';
+    case 'manufacturer':
+      return 'MANUFACTURER';
+    case 'service_provider':
+      return 'REGISTERED_COMPANY';
+    case 'renter':
+      return 'DISTRIBUTOR';
+    default:
+      return 'INDIVIDUAL_SELLER';
+  }
+}
+
+function mapVendorStatusToOrgStatus(
+  status: Vendor['status'],
+): 'DRAFT' | 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED' | 'SUSPENDED' {
+  switch (status) {
+    case 'draft':
+      return 'DRAFT';
+    case 'pending_review':
+      return 'PENDING_REVIEW';
+    case 'approved':
+      return 'APPROVED';
+    case 'rejected':
+      return 'REJECTED';
+    case 'suspended':
+      return 'SUSPENDED';
+    default:
+      return 'PENDING_REVIEW';
+  }
 }

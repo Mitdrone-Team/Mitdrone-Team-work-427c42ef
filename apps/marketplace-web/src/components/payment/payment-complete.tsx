@@ -1,17 +1,16 @@
 'use client';
 
-import { useAuth } from '@mitrone/auth';
-import { api, isApiError } from '@mitrone/sdk';
-import { Button } from '@mitrone/ui';
-import { formatCurrency } from '@mitrone/utils';
+import { useAuth } from '@mitdrone/auth';
+import { api, isApiError } from '@mitdrone/sdk';
+import { Button } from '@mitdrone/ui';
+import { formatCurrency } from '@mitdrone/utils';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { CurrencyCode, VerifyPaymentResponse } from '@mitrone/types';
+import type { CurrencyCode, VerifyPaymentResponse } from '@mitdrone/types';
 
 import { lookupOrderId } from '@/lib/paystack';
-
 
 type Phase =
   'checking' | 'mapping-missing' | 'signin-required' | 'succeeded' | 'pending' | 'review' | 'error';
