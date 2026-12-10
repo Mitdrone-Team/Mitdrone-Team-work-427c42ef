@@ -4,12 +4,14 @@ import { cn } from '@mitdrone/ui';
 import Image from 'next/image';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-/** Supplied hero background photographs (public/images/hero image section/). */
+/** Supplied hero background photographs (public/hero image section/). */
 const HERO_IMAGES = [
-  '/images/hero%20image%20section/david-henrichs-72AYEEBJpz4-unsplash.jpg',
-  '/images/hero%20image%20section/dose-media-DiTiYQx0mh4-unsplash.jpg',
-  '/images/hero%20image%20section/shalom-de-leon--Pk61BMz-sY-unsplash.jpg',
-  '/images/hero%20image%20section/jonathan-lampel-L9wrEGJjRdo-unsplash.jpg',
+  '/hero%20image%20section/cemrecan-yurtman-LQiGGt3Bt1Q-unsplash.jpg',
+  '/hero%20image%20section/david-henrichs-72AYEEBJpz4-unsplash.jpg',
+  '/hero%20image%20section/dose-media-DiTiYQx0mh4-unsplash.jpg',
+  '/hero%20image%20section/jonathan-lampel-L9wrEGJjRdo-unsplash.jpg',
+  '/hero%20image%20section/shalom-de-leon--Pk61BMz-sY-unsplash.jpg',
+  '/hero%20image%20section/tymek-niciak-WnEWPncYguE-unsplash.jpg',
 ] as const;
 
 const ROTATION_MS = 4000;
