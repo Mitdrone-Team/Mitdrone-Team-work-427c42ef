@@ -613,3 +613,64 @@ describe('backend endpoints - API error parsing', () => {
     expect(lastInit?.headers).not.toHaveProperty('Authorization');
   });
 });
+
+describe('backend endpoints - files (presigned R2 uploads)', () => {
+  it('POST /files/uploads sends the DTO with a CSRF token', async () => {
+    await api.backend.files.createUpload({
+      purpose: 'PRODUCT_IMAGE',
+      resourceId: '11111111-1111-1111-1111-111111111111',
+      fileName: 'drone.jpg',
+      contentType: 'image/jpeg',
+      sizeBytes: 2048,
+    });
+    expect(lastInit?.method).toBe('POST');
+    expect(lastUrl).toBe(`${BASE}/files/uploads`);
+    expect(lastInit?.headers).toMatchObject({ 'x-csrf-token': 'test-csrf-token' });
+    const body = JSON.parse(String(lastInit?.body));
+    expect(body).toMatchObject({
+      purpose: 'PRODUCT_IMAGE',
+      resourceId: '11111111-1111-1111-1111-111111111111',
+      fileName: 'drone.jpg',
+      contentType: 'image/jpeg',
+      sizeBytes: 2048,
+    });
+  });
+
+  it('POST /files/{id}/complete finalises an upload', async () => {
+    await api.backend.files.complete('file-123');
+    expect(lastInit?.method).toBe('POST');
+    expect(lastUrl).toBe(`${BASE}/files/file-123/complete`);
+    expect(lastInit?.headers).toMatchObject({ 'x-csrf-token': 'test-csrf-token' });
+  });
+
+  it('GET /files lists by purpose and resourceId', async () => {
+    await api.backend.files.list({
+      purpose: 'PRODUCT_IMAGE',
+      resourceId: '11111111-1111-1111-1111-111111111111',
+      page: 1,
+      limit: 5,
+    });
+    expect(lastInit?.method).toBe('GET');
+    expect(lastUrl).toBe(
+      `${BASE}/files?purpose=PRODUCT_IMAGE&resourceId=11111111-1111-1111-1111-111111111111&page=1&limit=5`,
+    );
+  });
+
+  it('DELETE /files/{id} removes a file with CSRF protection', async () => {
+    await api.backend.files.remove('file-123');
+    expect(lastInit?.method).toBe('DELETE');
+    expect(lastUrl).toBe(`${BASE}/files/file-123`);
+    expect(lastInit?.headers).toMatchObject({ 'x-csrf-token': 'test-csrf-token' });
+  });
+
+  it('GET catalog offer/product images are public', async () => {
+    await api.backend.catalog.offerImages('offer-1');
+    expect(lastInit?.method).toBe('GET');
+    expect(lastUrl).toBe(`${BASE}/catalog/offers/offer-1/images`);
+    expect(lastInit?.headers).not.toHaveProperty('Authorization');
+
+    await api.backend.catalog.productImages('product-1');
+    expect(lastUrl).toBe(`${BASE}/catalog/products/product-1/images`);
+    expect(lastInit?.headers).not.toHaveProperty('Authorization');
+  });
+});

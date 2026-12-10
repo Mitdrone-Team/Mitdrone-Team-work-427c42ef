@@ -44,6 +44,8 @@ export const backendRoutes = {
     offers: '/catalog/offers',
     products: '/catalog/products',
     availability: (offerId: string) => `/catalog/offers/${offerId}/availability`,
+    offerImages: (offerId: string) => `/catalog/offers/${offerId}/images`,
+    productImages: (productId: string) => `/catalog/products/${productId}/images`,
   },
   vendorOffers: {
     list: (organizationId: string) => `/organizations/${organizationId}/offers`,
@@ -94,6 +96,13 @@ export const backendRoutes = {
   payments: {
     paystackWebhook: '/payments/paystack/webhook',
     staffReviews: '/staff/payments/reviews',
+  },
+  files: {
+    list: '/files',
+    uploads: '/files/uploads',
+    detail: (id: string) => `/files/${id}`,
+    complete: (id: string) => `/files/${id}/complete`,
+    download: (id: string) => `/files/${id}/download`,
   },
   health: {
     live: '/health/live',

@@ -4,6 +4,8 @@ import { api } from '../endpoints';
 import { generateIdempotencyKey } from '../idempotency';
 import { keys } from '../query-keys';
 
+import type { UploadContentType, UploadPurpose } from '@mitdrone/types';
+
 /* ------------------------------------------------------------------ catalog */
 export const useBackendCatalogOffers = (
   query: { mode?: 'SALE' | 'RENTAL'; page?: number; limit?: number } = {},
@@ -397,6 +399,67 @@ export const useInitializeOrderPayment = (id: string) =>
 export const useVerifyOrderPayment = (id: string) =>
   useMutation({
     mutationFn: () => api.backend.orders.verifyPayment(id),
+  });
+
+/* -------------------------------------------------------------------- files */
+
+const pickStringField = (record: Record<string, unknown>, keys: string[]): string | undefined =>
+  keys.map((k) => record[k]).find((v): v is string => typeof v === 'string' && v.length > 0);
+
+export interface BackendUploadedFile {
+  id: string;
+  url: string;
+}
+
+/**
+ * R2 presigned-upload flow: create an upload session on the backend, PUT the
+ * file bytes directly to object storage, then complete the upload to obtain
+ * the public URL. The spec leaves the session/complete response bodies
+ * undocumented, so field names are resolved defensively (uploadUrl /
+ * presignedUrl, publicUrl / url) and a missing value fails loudly.
+ */
+export const useBackendUploadFile = () =>
+  useMutation({
+    mutationFn: async (input: {
+      file: File;
+      purpose: UploadPurpose;
+      resourceId: string;
+    }): Promise<BackendUploadedFile> => {
+      const contentType = (input.file.type || 'image/jpeg') as UploadContentType;
+      const session = (await api.backend.files.createUpload({
+        purpose: input.purpose,
+        resourceId: input.resourceId,
+        fileName: input.file.name,
+        contentType,
+        sizeBytes: input.file.size,
+      })) as Record<string, unknown>;
+      const uploadUrl = pickStringField(session, [
+        'uploadUrl',
+        'presignedUrl',
+        'presignedPUTUrl',
+        'url',
+      ]);
+      const fileId = pickStringField(session, ['id', 'fileId', 'file_id']);
+      if (!uploadUrl || !fileId) {
+        throw new Error('Upload session response did not include a presigned URL');
+      }
+      const putResponse = await fetch(uploadUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': contentType },
+        body: input.file,
+      });
+      if (!putResponse.ok) {
+        throw new Error(`Storage upload failed (${putResponse.status})`);
+      }
+      const completed = (await api.backend.files.complete(fileId)) as Record<string, unknown>;
+      const url =
+        pickStringField(completed ?? {}, ['publicUrl', 'url', 'downloadUrl', 'public_url']) ??
+        pickStringField(session, ['publicUrl', 'url', 'public_url']);
+      if (!url) {
+        throw new Error('Upload completed but the server did not return a public URL');
+      }
+      return { id: fileId, url };
+    },
   });
 
 /* ------------------------------------------------------------------- health */

@@ -34,6 +34,7 @@ import {
   type CreateOrderDto,
   type CreateProductDto,
   type CreateStockDto,
+  type CreateUploadDto,
   type EmailDto,
   type LoginDto,
   type MemberDto,
@@ -196,6 +197,10 @@ export const backendEndpoints = (c: ApiClient) => ({
       options?: { signal?: AbortSignal },
     ) =>
       c.request<unknown>('GET', backendRoutes.catalog.availability(offerId), { query, ...options }),
+    offerImages: (offerId: string, options?: { signal?: AbortSignal }) =>
+      c.request<unknown>('GET', backendRoutes.catalog.offerImages(offerId), { ...options }),
+    productImages: (productId: string, options?: { signal?: AbortSignal }) =>
+      c.request<unknown>('GET', backendRoutes.catalog.productImages(productId), { ...options }),
   },
 
   /* ------------------------------------------------------------ vendor offers */
@@ -385,6 +390,29 @@ export const backendEndpoints = (c: ApiClient) => ({
       }),
     staffReviews: (query: { page?: number; limit?: number } = {}) =>
       c.request<unknown>('GET', backendRoutes.payments.staffReviews, { query }),
+  },
+
+  /* -------------------------------------------------------------------- files */
+
+  /**
+   * R2 presigned-upload flow (response bodies undocumented in the spec):
+   *   1. `createUpload` requests a presigned PUT URL for an existing resource.
+   *   2. The client PUTs the file bytes directly to that URL (object storage).
+   *   3. `complete` finalises the upload; the completed file carries the
+   *      public URL used by the storefront.
+   * Field names in the undocumented responses are resolved defensively by
+   * `useBackendUploadFile` — see hooks/backend.ts.
+   */
+  files: {
+    list: (query: { purpose: string; resourceId: string; page?: number; limit?: number }) =>
+      c.request<unknown>('GET', backendRoutes.files.list, { query }),
+    createUpload: (body: CreateUploadDto) =>
+      c.request<unknown>('POST', backendRoutes.files.uploads, { body, csrf: true }),
+    complete: (id: string) =>
+      c.request<unknown>('POST', backendRoutes.files.complete(id), { csrf: true }),
+    download: (id: string) => c.request<unknown>('GET', backendRoutes.files.download(id)),
+    remove: (id: string) =>
+      c.request<unknown>('DELETE', backendRoutes.files.detail(id), { csrf: true }),
   },
 
   /* ------------------------------------------------------------------- health */
