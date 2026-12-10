@@ -17,7 +17,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
         <Logo />
       </header>
       <div className="container grid min-h-[calc(100vh-5rem)] items-center gap-10 py-6 lg:grid-cols-2 lg:gap-16 lg:py-10">
-        <div className="bg-muted relative min-h-[300px] overflow-hidden rounded-3xl sm:min-h-[400px] lg:min-h-[500px] xl:min-h-[620px]">
+        <div className="bg-muted relative h-[220px] overflow-hidden rounded-3xl lg:h-auto lg:min-h-[620px]">
           <Image
             src="/hero-drone.jpg"
             alt="Drone ready for flight"

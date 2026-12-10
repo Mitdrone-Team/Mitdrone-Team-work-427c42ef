@@ -290,8 +290,12 @@ export const sellerHandlers = [
       status: 'pending_review',
       vendorId: vendor.id,
       brand: input.brand,
+      serialNumber: input.serialNumber,
       categoryIds: input.categoryIds,
-      images: [{ url: `/placeholders/${imageKind}-1.svg`, alt: input.title }],
+      images:
+        input.images && input.images.length > 0
+          ? input.images
+          : [{ url: `/placeholders/${imageKind}-1.svg`, alt: input.title }],
       price: makeMoney(input.priceMajor),
       ...(input.compareAtPriceMajor
         ? { compareAtPrice: makeMoney(input.compareAtPriceMajor) }

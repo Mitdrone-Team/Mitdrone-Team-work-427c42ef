@@ -33,11 +33,12 @@ import {
   TextareaField,
   toast,
 } from '@mitdrone/ui';
+import { Upload, X } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import React from 'react';
+import { useRef, useState } from 'react';
 import { useForm, type Resolver } from 'react-hook-form';
 
 import { CategoryField, NumberField, TagsField } from './form-parts';
@@ -211,6 +212,7 @@ function toFormValues(p?: Product): Input {
     listingType: 'sale',
     condition: p?.condition ?? 'new',
     brand: p?.brand ?? '',
+    serialNumber: p?.serialNumber ?? '',
     categoryIds: p?.categoryIds ?? [],
     priceMajor: p ? p.price.amount / 100 : undefined,
     compareAtPriceMajor: p?.compareAtPrice ? p.compareAtPrice.amount / 100 : undefined,
@@ -219,6 +221,7 @@ function toFormValues(p?: Product): Input {
     quantity: p?.inventory.quantity ?? 1,
     lowStockThreshold: p?.inventory.lowStockThreshold ?? 2,
     tags: p?.tags ?? [],
+    images: p?.images ?? [],
   } as Input;
 }
 
@@ -239,17 +242,42 @@ function Editor({ product }: { product?: Product }) {
   });
   const notApproved = form.formState.errors.root?.message?.toLowerCase().includes('approved');
 
-  React.useEffect(() => {
-    if (product?.images?.length) {
-      setImages(
-        product.images.map((img, idx) => ({
-          id: `img_existing_${idx}`,
-          url: img.url,
-          publicId: `existing_${idx}`,
-        })),
-      );
-    }
-  }, [product]);
+  const [imagePreviews, setImagePreviews] = useState<string[]>(
+    (product?.images ?? []).map((img) => img.url),
+  );
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFiles = (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    const fileArray = Array.from(files);
+    const readers = fileArray.map(
+      (file) =>
+        new Promise<string>((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result as string);
+          reader.readAsDataURL(file);
+        }),
+    );
+    Promise.all(readers).then((dataUrls) => {
+      const newPreviews = [...imagePreviews, ...dataUrls];
+      setImagePreviews(newPreviews);
+      const images = newPreviews.map((url, i) => ({
+        url,
+        alt: i === 0 ? form.getValues('title') || 'Primary image' : `View ${i + 1}`,
+      }));
+      form.setValue('images', images, { shouldDirty: true });
+    });
+  };
+
+  const removeImage = (index: number) => {
+    const newPreviews = imagePreviews.filter((_, i) => i !== index);
+    setImagePreviews(newPreviews);
+    const images = newPreviews.map((url, i) => ({
+      url,
+      alt: i === 0 ? form.getValues('title') || 'Primary image' : `View ${i + 1}`,
+    }));
+    form.setValue('images', images, { shouldDirty: true });
+  };
 
   return (
     <Form {...form}>
@@ -340,9 +368,63 @@ function Editor({ product }: { product?: Product }) {
             <Card>
               <CardHeader>
                 <CardTitle>Photos</CardTitle>
+                <CardDescription>
+                  Upload product photos. The first image becomes the primary image; the rest are
+                  additional views (side, top, etc.).
+                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <CloudinaryUpload value={images} onChange={setImages} />
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="sr-only"
+                  aria-label="Upload product photos"
+                  onChange={(e) => {
+                    handleFiles(e.target.files);
+                    e.target.value = '';
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Upload className="size-4" /> Upload photos
+                </Button>
+                {imagePreviews.length > 0 ? (
+                  <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
+                    {imagePreviews.map((src, i) => (
+                      <div
+                        key={i}
+                        className="relative aspect-square overflow-hidden rounded-lg border"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={src}
+                          alt={i === 0 ? 'Primary image' : `View ${i + 1}`}
+                          className="h-full w-full object-cover"
+                        />
+                        <span className="absolute left-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-medium text-white">
+                          {i === 0 ? 'Primary' : `View ${i + 1}`}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Remove image ${i + 1}`}
+                          className="absolute right-1 top-1 rounded-full bg-black/60 p-0.5 text-white hover:bg-black/80"
+                          onClick={() => removeImage(i)}
+                        >
+                          <X className="size-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground text-sm">
+                    No photos selected. A placeholder will be used.
+                  </p>
+                )}
               </CardContent>
             </Card>
           </div>
@@ -375,6 +457,13 @@ function Editor({ product }: { product?: Product }) {
                   description="Shown crossed out to highlight a discount."
                 />
                 <TextField control={form.control} name="sku" label="SKU" />
+                <TextField
+                  control={form.control}
+                  name="serialNumber"
+                  label="Drone serial number (optional)"
+                  placeholder="e.g. 1581F5BKXXXX"
+                  description="Manufacturer serial number for drones. Leave blank for non-drone products."
+                />
                 <div className="grid grid-cols-2 gap-3">
                   <NumberField control={form.control} name="quantity" label="In stock" />
                   <NumberField
