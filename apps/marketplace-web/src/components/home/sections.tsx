@@ -18,14 +18,14 @@ import {
 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 
 import type { Category, LiveSession, Manufacturer, Product, ServiceListing } from '@mitdrone/types';
 import type { ReactNode } from 'react';
 
+import { HeroSlideshow } from '@/components/home/hero-slideshow';
 import { ProductGrid } from '@/components/product/product-card';
 import { RatingStars } from '@/components/product/rating-stars';
-
 
 export function SectionHeader({
   title,
@@ -62,41 +62,10 @@ export function Hero({
 }: {
   backendHealth?: { status?: string; service?: string } | undefined;
 }) {
-  const heroImages = [
-    '/hero image section/cemrecan-yurtman-LQiGGt3Bt1Q-unsplash.jpg',
-    '/hero image section/david-henrichs-72AYEEBJpz4-unsplash.jpg',
-    '/hero image section/dose-media-DiTiYQx0mh4-unsplash.jpg',
-    '/hero image section/jonathan-lampel-L9wrEGJjRdo-unsplash.jpg',
-  ];
-  const [currentIndex, setCurrentIndex] = useState(0);
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setCurrentIndex((prev) => (prev + 1) % heroImages.length);
-    }, 3000);
-    return () => clearInterval(interval);
-  }, [heroImages.length]);
-
   return (
     <section className="marketplace-hero relative overflow-hidden border-b">
-      <div className="absolute inset-0 z-0">
-        {heroImages.map((src, i) => (
-          <Image
-            key={src}
-            src={src}
-            alt=""
-            fill
-            priority={i === 0}
-            sizes="100vw"
-            className={`absolute inset-0 object-cover transition-opacity duration-1000 ${
-              i === currentIndex ? 'opacity-100' : 'opacity-0'
-            }`}
-          />
-        ))}
-        <div className="absolute inset-0 bg-black/30" />
-      </div>
-      <div className="container relative z-10 grid items-center gap-4 py-6 sm:py-5 lg:grid-cols-[1.05fr_0.95fr] lg:gap-6 lg:py-5">
-        <div className="relative space-y-6">
+      <div className="container grid items-center gap-6 py-6 sm:gap-8 sm:py-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10 lg:py-10">
+        <div className="relative z-10 space-y-6">
           <Badge className="marketplace-hero-badge gap-1.5 rounded-full px-3 py-1">
             <ShieldCheck className="size-3.5" aria-hidden="true" /> Verified sellers · Buyer
             protection
@@ -127,34 +96,8 @@ export function Hero({
             </span>
           </div>
         </div>
-        <div className="marketplace-hero-visual relative isolate min-h-[200px] overflow-hidden rounded-[2rem] border sm:min-h-[180px] md:min-h-[220px] lg:min-h-[260px] xl:min-h-[300px]">
-          <div className="marketplace-hero-orbit marketplace-hero-orbit-one" />
-          <div className="marketplace-hero-orbit marketplace-hero-orbit-two" />
-          <Image
-            src="/hero-drone.jpg"
-            alt="Camera drone flying over a landscape"
-            fill
-            priority
-            sizes="(min-width:1024px) 45vw, 100vw"
-            className="relative z-10 object-cover"
-          />
-          <div className="marketplace-hero-float marketplace-hero-float-top absolute left-4 top-4 z-20 flex items-center gap-2 rounded-2xl border px-3 py-2.5 shadow-lg backdrop-blur-md sm:left-6 sm:top-6">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-emerald-400/15 text-emerald-300">
-              <BadgeCheck className="size-5" aria-hidden="true" />
-            </span>
-            <span>
-              <span className="block text-xs font-semibold sm:text-sm">Drone marketplace</span>
-              <span className="block text-[10px] opacity-75 sm:text-xs">Shop with confidence</span>
-            </span>
-          </div>
-          <div className="marketplace-hero-float marketplace-hero-float-bottom absolute bottom-4 right-4 z-20 rounded-2xl border px-4 py-3 shadow-lg backdrop-blur-md sm:bottom-6 sm:right-6">
-            <span className="block text-[10px] font-medium uppercase tracking-[0.18em] opacity-70 sm:text-xs">
-              One marketplace
-            </span>
-            <span className="mt-1 block text-sm font-semibold sm:text-base">
-              Drones · Gear · Services
-            </span>
-          </div>
+        <div className="marketplace-hero-visual relative isolate min-h-[150px] overflow-hidden rounded-[2rem] border sm:min-h-[210px] lg:min-h-[270px]">
+          <HeroSlideshow />
         </div>
       </div>
     </section>

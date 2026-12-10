@@ -16,6 +16,7 @@ import {
   Button,
   Card,
   CardContent,
+  CardDescription,
   CardHeader,
   CardTitle,
   ErrorState,
@@ -38,7 +39,7 @@ import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import React from 'react';
+import { useEffect, useState } from 'react';
 import { useForm, type Resolver } from 'react-hook-form';
 
 import { CategoryField, NumberField, TagsField } from './form-parts';
@@ -205,10 +206,11 @@ function toFormValues(p?: Product): Input {
     priceMajor: p ? p.price.amount / 100 : undefined,
     compareAtPriceMajor: p?.compareAtPrice ? p.compareAtPrice.amount / 100 : undefined,
     sku: p?.inventory.sku ?? '',
-    serialNumber: p?.specs?.['Serial number'] ?? '',
+    serialNumber: p?.serialNumber ?? p?.specs?.['Serial number'] ?? '',
     quantity: p?.inventory.quantity ?? 1,
     lowStockThreshold: p?.inventory.lowStockThreshold ?? 2,
     tags: p?.tags ?? [],
+    images: p?.images ?? [],
   } as Input;
 }
 
@@ -218,7 +220,7 @@ function Editor({ product }: { product?: Product }) {
   const v = user?.vendorId ?? '';
   const create = useCreateProduct(v);
   const update = useUpdateProduct(v, product?.id ?? '');
-  const [images, setImages] = React.useState<UploadedImage[]>([]);
+  const [images, setImages] = useState<UploadedImage[]>([]);
   const form = useForm<Input, unknown, ProductFormValues>({
     resolver: zodResolver(productFormSchema) as unknown as Resolver<
       Input,
@@ -229,7 +231,7 @@ function Editor({ product }: { product?: Product }) {
   });
   const notApproved = form.formState.errors.root?.message?.toLowerCase().includes('approved');
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (product?.images?.length) {
       setImages(
         product.images.map((img, idx) => ({
@@ -240,6 +242,18 @@ function Editor({ product }: { product?: Product }) {
       );
     }
   }, [product]);
+
+  const handleImagesChange = (next: UploadedImage[]) => {
+    setImages(next);
+    form.setValue(
+      'images',
+      next.map((img, i) => ({
+        url: img.url,
+        alt: i === 0 ? 'Primary image' : `View ${i + 1}`,
+      })),
+      { shouldDirty: true },
+    );
+  };
 
   return (
     <Form {...form}>
@@ -330,11 +344,15 @@ function Editor({ product }: { product?: Product }) {
             <Card>
               <CardHeader>
                 <CardTitle>Photos</CardTitle>
+                <CardDescription>
+                  Upload product photos. The first image becomes the primary image; the rest are
+                  additional views (side, top, etc.).
+                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <ProductImageUpload
                   value={images}
-                  onChange={setImages}
+                  onChange={handleImagesChange}
                   resourceId={product?.id ?? v}
                 />
               </CardContent>
@@ -369,6 +387,13 @@ function Editor({ product }: { product?: Product }) {
                   description="Shown crossed out to highlight a discount."
                 />
                 <TextField control={form.control} name="sku" label="SKU" />
+                <TextField
+                  control={form.control}
+                  name="serialNumber"
+                  label="Drone serial number (optional)"
+                  placeholder="e.g. 1581F5BKXXXX"
+                  description="Manufacturer serial number for drones. Leave blank for non-drone products."
+                />
                 <div className="grid grid-cols-2 gap-3">
                   <NumberField control={form.control} name="quantity" label="In stock" />
                   <NumberField

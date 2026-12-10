@@ -9,11 +9,11 @@ export function Brand({ compact = false }: { compact?: boolean }) {
       className="inline-flex items-center gap-2 font-semibold tracking-tight"
     >
       <Image
-        src="/MT Logo.png"
-        alt=""
-        width={40}
-        height={40}
-        className="size-9 shrink-0 object-contain"
+        src="/images/branding/mitdrone-logo.png"
+        alt="Mitdrone"
+        width={1230}
+        height={1278}
+        className="size-8 object-contain"
         priority
       />
       {compact ? null : (

@@ -32,7 +32,6 @@ import { saveReferenceMapping } from '@/lib/paystack';
 import { useCartStore } from '@/stores/cart';
 import { useUiStore } from '@/stores/ui';
 
-// Stripe's JS is only downloaded when a real publishable key is configured.
 const StripeCardForm = dynamic(() => import('./stripe-card-form'), {
   ssr: false,
   loading: () => <Skeleton className="h-24 w-full" />,
@@ -66,7 +65,7 @@ export function CheckoutFlow() {
   );
 
   if (!hydrated) return <Skeleton className="h-96 w-full" />;
-  if (lines.length === 0)
+  if (lines.length === 0) {
     return (
       <EmptyState
         icon={ShoppingCart}
@@ -79,6 +78,7 @@ export function CheckoutFlow() {
         }
       />
     );
+  }
 
   const saved = addresses.data ?? [];
   const selected = choice ?? saved.find((a) => a.isDefault)?.id ?? saved[0]?.id ?? NEW;
@@ -132,7 +132,7 @@ export function CheckoutFlow() {
       router.replace(`/account/orders/${order.id}?placed=1`);
     } catch (e) {
       setError({
-        message: e instanceof Error && !isApiError(e) ? e.message : getErrorMessage(e),
+        message: getErrorMessage(e),
         stock: isApiError(e) && e.code === 'insufficient_stock',
       });
     }
@@ -162,7 +162,6 @@ export function CheckoutFlow() {
             </li>
           ))}
         </ol>
-
         {step === 0 ? (
           <section aria-labelledby="ship-h" className="bg-card space-y-5 rounded-xl border p-5">
             <h2 id="ship-h" className="text-xl font-semibold">
@@ -265,7 +264,6 @@ export function CheckoutFlow() {
           </section>
         )}
       </div>
-
       <aside
         className="bg-card shadow-soft h-fit space-y-5 rounded-xl border p-5"
         aria-label="Order summary"

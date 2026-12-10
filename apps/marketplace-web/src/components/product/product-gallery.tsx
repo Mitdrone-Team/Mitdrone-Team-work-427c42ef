@@ -6,9 +6,24 @@ import { useState } from 'react';
 
 import type { ProductImage } from '@mitdrone/types';
 
-export function ProductGallery({ images, title }: { images: ProductImage[]; title: string }) {
+import { getProductImages } from '@/data/drone-image-catalog';
+
+export function ProductGallery({
+  images,
+  slug,
+  title,
+}: {
+  images: ProductImage[];
+  slug?: string;
+  title: string;
+}) {
+  const { gallery } = slug
+    ? getProductImages({ slug, fallback: images })
+    : {
+        gallery: images.map((image) => ({ url: image.url, alt: image.alt })),
+      };
   const [index, setIndex] = useState(0);
-  const current = images[index] ?? images[0];
+  const current = gallery[index] ?? gallery[0];
   if (!current)
     return (
       <div
@@ -29,14 +44,14 @@ export function ProductGallery({ images, title }: { images: ProductImage[]; titl
           className="object-cover"
         />
       </div>
-      {images.length > 1 ? (
+      {gallery.length > 1 ? (
         <ul className="flex gap-2" aria-label="Product images">
-          {images.map((image, i) => (
+          {gallery.map((image, i) => (
             <li key={image.url}>
               <button
                 type="button"
                 onClick={() => setIndex(i)}
-                aria-label={`Show image ${i + 1} of ${images.length}`}
+                aria-label={`Show image ${i + 1} of ${gallery.length}`}
                 aria-pressed={i === index}
                 className={cn(
                   'bg-muted relative block size-20 overflow-hidden rounded-lg border',
