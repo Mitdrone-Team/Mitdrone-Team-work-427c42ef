@@ -1,55 +1,83 @@
-# Backend requests — open items (2026-12-10)
+# Backend requests — open items (updated 2026-12-11)
 
-Frontend status today: mocks-on builds pass for all three apps, and the live marketplace build
-(`NEXT_PUBLIC_ENABLE_MOCKS=false` against `https://mitdrone.vercel.app/api/v1`) completes with empty
-states for the missing domains below. Live checkout and file uploads remain blocked on the P0 items.
-Endpoint-by-endpoint detail lives in `docs/backend-integration-matrix.md`.
+Frontend status: all 69 live operations are routed and hooked (see
+`docs/backend-integration-matrix.md`, verified against
+<https://mitdrone.vercel.app/docs/openapi.json>). Mocks-on builds pass for all
+three apps; the live marketplace build completes with empty states for the
+missing domains below. Items marked **[frontend-fixed]** were aligned on the
+frontend 2026-12-11 and no longer block local behaviour, but still need
+backend documentation/confirmation.
 
-## P0 — blocks live checkout and uploads
+## P0 — blocks full live checkout, uploads, and catalog completeness
 
-1. **CSRF issuance.** Document how the browser obtains `x-csrf-token` (e.g. `GET /auth/csrf-token`, a
-   readable cookie, or a `csrfToken` field on the login/session responses). The SDK is fail-closed
-   (`csrf_token_unavailable`) until then, so no authenticated mutation can run live.
+1. **CSRF issuance [frontend-fixed behaviour].** Document how the browser
+   obtains `x-csrf-token` (`GET /auth/csrf-token`, a readable cookie, or
+   `csrfToken` on login/session responses). The SDK now attaches the header
+   whenever a token is available (login/session capture, configured getter,
+   or readable cookie) and otherwise sends without it — so operations work
+   iff the backend accepts tokenless requests. Please confirm whether the
+   backend validates `x-csrf-token`, and on which operations.
 2. **Public vendor directory.** Public, approved-only `GET /organizations`,
-   `GET /organizations/{slug}`, and `GET /catalog/offers?organizationId={id}`, returning slug, name,
-   business type, status, description, logo/banner, contacts, location, verified flag, rating/reviews,
-   product counts, and created date. Bank details and commission must stay non-public.
-3. **Offer detail and published data.** `GET /catalog/offers/{idOrSlug}` returning the complete offer
-   (slug, titles/descriptions, kind, condition, organization, manufacturer/category IDs, images, price,
-   currency, compare-at price, rental terms, variants, SKU, quantity, specs, tags, rating/reviews,
-   sales, featured/deal flags, deal end, statuses, timestamps, embedded vendor). Seed and publish offers —
-   the live offers list currently returns 0 items.
-4. **Coupons.** Optional `couponCode` on the hold DTO, returning `discountMinor`/`couponCode`, or confirm
-   coupons are unsupported.
-5. **Orders.** Add `shippingAddress` to `CreateOrderDto` and order responses, and document the order
-   status enum (the frontend expects lowercase `pending`, `paid`, `processing`, `shipped`, `delivered`,
-   `completed`, `cancelled`, `refunded`). Document the reservation/checkout-quote bodies (`totalMinor`,
-   currency, subtotal/shipping/tax/discount split, checkout terms version).
-6. **Pagination and headers.** Return `total`/`totalPages` consistently on list endpoints (the live
-   offers shape only has `page`/`limit`/`hasMore`), and confirm the canonical `Idempotency-Key` casing.
-7. **R2 file uploads — confirm undocumented response fields.** The frontend implements the presigned flow
-   defensively (`POST /files/uploads` → PUT bytes to object storage → `POST /files/{id}/complete`) and
-   needs confirmation of: (a) the presigned URL and file-id field names on create-upload (frontend accepts
-   `uploadUrl | presignedUrl | presignedPUTUrl | url`); (b) the public-URL field on complete
-   (`publicUrl | url | downloadUrl`); (c) the public R2 hostname serving product images (the frontend
-   currently allows `**.r2.dev`); (d) whether the presigned PUT requires the exact `Content-Type` header.
+   `GET /organizations/{slug}`, and `GET /catalog/offers?organizationId={id}`,
+   returning slug, name, business type, status, description, logo/banner,
+   contacts, location, verified flag, rating/reviews, product counts, and
+   created date. Bank details and commission must stay non-public. (Today
+   `GET /organizations` returns 401 unauthenticated.)
+3. **Offer detail and published data.** `GET /catalog/offers/{idOrSlug}`
+   returning the complete offer (slug, titles/descriptions, kind, condition,
+   organization, manufacturer/category IDs, images, price, currency,
+   compare-at price, rental terms, variants, SKU, quantity, specs, tags,
+   rating/reviews, sales, featured/deal flags, deal end, statuses,
+   timestamps, embedded vendor). Seed and publish offers — live
+   `GET /catalog/offers` currently returns `data: []`.
+4. **Checkout completeness.** Coupon-code support on holds/quotes
+   (`discountMinor`/`couponCode`, or confirm unsupported); `shippingAddress`
+   on order create/responses; documented order status enum usable by the
+   frontend (`pending/paid/processing/shipped/delivered/completed/cancelled/refunded`);
+   reservation/checkout-quote contract (`totalMinor`, currency,
+   subtotal/shipping/tax/discount, checkout-terms version) documented.
+5. **Response schemas.** All non-health responses are `{}` in the spec.
+   Document at minimum: session/login (incl. any `csrfToken`), organizations,
+   offers, products (note: live `GET /catalog/products` returns a bare array
+   while offers return `{data, pagination}` — please make consistent),
+   orders, reservations, checkout quote, payment initialize/verify
+   (`authorizationUrl`, `amountMinor`, status values), staff payment reviews,
+   and file upload/complete/download bodies. Consistent `total`/`totalPages`
+   pagination (or confirm `hasMore` is canonical) and a single canonical
+   `Idempotency-Key` casing.
 
-## P1 — missing domains (frontend degrades to empty states)
+## P1 — missing domains (frontend is mock-only)
 
-Categories, manufacturers, search, product reviews, services/service categories/requests/quotes, CMS
-content pages, live sessions/messages, profile update, addresses, notifications, referrals.
+Categories, manufacturers, search, product reviews, services/service
+categories/service requests/quotes, CMS content pages, live sessions and
+messages (or confirm removed), profile update, addresses, notifications,
+referrals.
 
-## P2 — vendor/admin backend surface
+## P2 — vendor/admin operations with no backend equivalent
 
-Vendor orders list/detail/status transitions, product CRUD (offers only reference an existing
-`productId`), inventory list, organization settings update, payouts/balance/ledger/KYC/analytics; admin
-dashboard, orders/refunds/disputes/payouts/users/settings/audit logs. Until these exist, the `seller.*`
-SDK namespace stays on the frontend routes (see the header comment in
-`packages/sdk/src/endpoints/seller.ts`).
+Vendor order list/detail/status transitions, vendor product CRUD with full
+form fields (today offers only reference a staff-created `productId`;
+`POST /admin/products` accepts `{name}` only), vendor inventory list,
+organization settings update, payouts/balance/ledger/KYC/analytics; admin
+dashboard breadth beyond org/offer review (disputes, refund operations,
+payout processing, users, settings, audit logs, exports).
 
-## Deployment env (Vercel)
+## P3 — spec hygiene
 
-Set these per app project in Vercel: `NEXT_PUBLIC_API_URL=https://mitdrone.vercel.app/api/v1` and
-`NEXT_PUBLIC_ENABLE_MOCKS=false` for live (`true` only as an interim). No storage credentials are needed
-in the frontend — uploads use the backend presigned R2 flow — so stale `NEXT_PUBLIC_CLOUDINARY_*`
-variables should be removed from the vendor-dashboard project.
+- `currency`, `initialOnHand`, `quantity` typed `object` with scalar
+  constraints — please type as string/integer.
+- `/health/ready` documents only the 503 response.
+- `GET /auth/registration-terms` lists session security but is public live
+  (verified 2026-12-11) — spec should match.
+- Duplicate `idempotency-key` and `Idempotency-Key` header parameters on
+  `POST /reservations` and `POST /orders` — keep one canonical casing.
+
+## Frontend notes for the backend team (no action needed)
+
+- R2 uploads follow the provided flow (`POST /files/uploads` → PUT presigned
+  URL with returned headers and `credentials: "omit"` → `POST /files/{id}/complete`);
+  purpose mapping `PRODUCT_IMAGE`→product, `OFFER_IMAGE`→offer,
+  `ORGANIZATION_DOCUMENT`→organization. Remaining ask is documenting the
+  response bodies (item 5).
+- `VerifyEmailDto` is `{email, code}` (6-digit) — frontend aligned
+  2026-12-11.

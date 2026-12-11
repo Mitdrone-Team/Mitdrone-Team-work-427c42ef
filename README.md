@@ -55,7 +55,7 @@ npm run test:e2e
 
 ## Mock and payment behavior
 
-Mock routing depends on the app runtime. Marketplace browser requests use the MSW worker, marketplace Server Component requests use the in-process mock fetch adapter, and vendor/admin dashboard browser SDK requests call the same mock fetch handler directly. This keeps dashboard mocks working when the SDK API URL uses another origin. Set `NEXT_PUBLIC_ENABLE_MOCKS=false` and point `NEXT_PUBLIC_API_URL` to the backend to use a real API. See [the backend handoff](docs/backend-handoff.md) before switching environments.
+Mock routing depends on the app runtime. Marketplace browser requests use the MSW worker, marketplace Server Component requests use the in-process mock fetch adapter, and vendor/admin dashboard browser SDK requests call the same mock fetch handler directly. This keeps dashboard mocks working when the SDK API URL uses another origin. Set `NEXT_PUBLIC_ENABLE_MOCKS=false` and point `NEXT_PUBLIC_API_URL` to the backend to use a real API. See [the backend integration matrix](docs/backend-integration-matrix.md) before switching environments.
 
 The default `pk_test_mitdrone_mock` value selects the local mock card form. A real Stripe test publishable key selects Stripe Elements, which contacts Stripe to create a PaymentMethod; order confirmation remains mocked until the API is replaced. No live charge is made by this frontend demo.
 
@@ -64,7 +64,7 @@ sessions using the documented HTTP-only cookie; no session credentials belong in
 
 ## API contract
 
-The SDK and MSW handlers share route patterns from `packages/types/src/routes.ts`. The endpoint inventory is in [API contract](docs/api-contract.md), and the handoff steps are in [backend handoff](docs/backend-handoff.md). The OpenAPI document is in [docs/openapi.yaml](docs/openapi.yaml). The owner checklist for illustrative content and visual review is in [frontend content sign-off](docs/content-signoff.md).
+The SDK and MSW handlers share route patterns from `packages/types/src/routes.ts`. Backend integration status, endpoint coverage, and known frontend/backend mismatches are documented in the [backend integration matrix](docs/backend-integration-matrix.md). The backend's own API documentation is at [mitdrone.vercel.app/docs](https://mitdrone.vercel.app/docs) (OpenAPI JSON: `https://mitdrone.vercel.app/docs/openapi.json`); open backend requests are tracked in [backend requests](docs/backend-requests-2026-12-10.md).
 
 ## Current demo limitations
 
