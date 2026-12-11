@@ -8,7 +8,6 @@ import type { Product, Variant } from '@mitdrone/types';
 
 import { useCartStore } from '@/stores/cart';
 
-
 export type CartProduct = Pick<
   Product,
   'id' | 'slug' | 'title' | 'vendorId' | 'images' | 'price' | 'inventory'
@@ -18,6 +17,8 @@ interface Props extends Omit<ButtonProps, 'onClick' | 'children'> {
   product: CartProduct;
   productVariant?: Pick<Variant, 'id' | 'name' | 'price' | 'inventory'> | undefined;
   quantity?: number;
+  /** Circular icon-only button (cart icon centred in a round button) for item cards. */
+  round?: boolean;
 }
 
 /**
@@ -28,6 +29,8 @@ export function AddToCartButton({
   product,
   productVariant: variant,
   quantity = 1,
+  round = false,
+  size,
   className,
   ...props
 }: Props) {
@@ -46,9 +49,12 @@ export function AddToCartButton({
   return (
     <Button
       aria-label={ariaLabel}
+      title={round ? ariaLabel : undefined}
+      size={round ? 'icon' : size}
       disabled={stock <= 0}
       className={cn(
         'relative whitespace-nowrap transition-all duration-200 active:scale-[0.97]',
+        round && 'size-10 shrink-0 rounded-full p-0',
         added && 'bg-emerald-600 text-white hover:bg-emerald-700',
         className,
       )}
@@ -73,12 +79,22 @@ export function AddToCartButton({
       {...props}
     >
       {stock <= 0 ? (
-        'Out of stock'
+        round ? (
+          <ShoppingCart className="!size-5" aria-hidden="true" />
+        ) : (
+          'Out of stock'
+        )
       ) : added ? (
-        <>
-          <Check className="animate-in zoom-in-50 duration-200" aria-hidden="true" />
-          Added!
-        </>
+        round ? (
+          <Check className="animate-in zoom-in-50 !size-5 duration-200" aria-hidden="true" />
+        ) : (
+          <>
+            <Check className="animate-in zoom-in-50 duration-200" aria-hidden="true" />
+            Added!
+          </>
+        )
+      ) : round ? (
+        <ShoppingCart className="!size-5" aria-hidden="true" />
       ) : (
         <ShoppingCart aria-hidden="true" />
       )}
