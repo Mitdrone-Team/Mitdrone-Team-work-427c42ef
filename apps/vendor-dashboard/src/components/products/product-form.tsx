@@ -12,7 +12,12 @@ import {
   useUpdateProduct,
   useVendorProduct,
 } from '@mitdrone/sdk';
-import { productFormSchema, type Product, type ProductFormValues } from '@mitdrone/types';
+import {
+  productFormSchema,
+  type Product,
+  type ProductFormValues,
+  type UploadPurpose,
+} from '@mitdrone/types';
 import {
   Button,
   Card,
@@ -68,7 +73,7 @@ const CONDITIONS = [
   { value: 'refurbished', label: 'Refurbished' },
 ];
 
-interface UploadedImage {
+export interface UploadedImage {
   id: string;
   url: string;
   publicId: string;
@@ -81,16 +86,18 @@ interface UploadedImage {
  * purpose). In create mode there is no product yet, so uploads are deferred:
  * files queue locally and the editor uploads them right after creation.
  */
-function ProductImageUpload({
+export function ProductImageUpload({
   value,
   onChange,
   resourceId,
+  purpose = 'PRODUCT_IMAGE',
   deferUpload = false,
   onPendingChange,
 }: {
   value: UploadedImage[];
   onChange: (v: UploadedImage[]) => void;
   resourceId: string;
+  purpose?: UploadPurpose;
   deferUpload?: boolean;
   onPendingChange?: (files: File[]) => void;
 }) {
@@ -156,7 +163,7 @@ function ProductImageUpload({
       try {
         const uploaded = await uploadFile.mutateAsync({
           file,
-          purpose: 'PRODUCT_IMAGE',
+          purpose,
           resourceId,
         });
         next.push({ id: uploaded.id, url: uploaded.url, publicId: uploaded.id });

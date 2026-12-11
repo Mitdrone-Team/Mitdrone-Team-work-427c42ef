@@ -36,6 +36,22 @@ export const useBackendOfferAvailability = (
     placeholderData: keepPreviousData,
   });
 
+export const useBackendOfferImages = (offerId: string | undefined) =>
+  useQuery({
+    queryKey: keys.backendCatalog('offer-images', offerId),
+    queryFn: () => api.backend.catalog.offerImages(offerId!),
+    enabled: Boolean(offerId),
+    staleTime: 60_000,
+  });
+
+export const useBackendProductImages = (productId: string | undefined) =>
+  useQuery({
+    queryKey: keys.backendCatalog('product-images', productId),
+    queryFn: () => api.backend.catalog.productImages(productId!),
+    enabled: Boolean(productId),
+    staleTime: 60_000,
+  });
+
 /* ---------------------------------------------------------- organizations */
 export const useBackendOrganizations = (query: { page?: number; limit?: number } = {}) =>
   useQuery({
@@ -486,6 +502,40 @@ export const useBackendUploadFile = () =>
       }
       return { id: fileId, url };
     },
+  });
+
+export const useBackendFiles = (query: {
+  purpose: UploadPurpose;
+  resourceId: string;
+  page?: number;
+  limit?: number;
+}) =>
+  useQuery({
+    queryKey: keys.backendFiles(query),
+    queryFn: () => api.backend.files.list(query),
+    enabled: Boolean(query.purpose && query.resourceId),
+    placeholderData: keepPreviousData,
+  });
+
+export const useBackendFileDownload = () =>
+  useMutation({
+    mutationFn: (id: string) => api.backend.files.download(id),
+  });
+
+export const useBackendRemoveFile = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.backend.files.remove(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.backendFiles() }),
+  });
+};
+
+/* ---------------------------------------------------------------- payments */
+export const useBackendStaffPaymentReviews = (query: { page?: number; limit?: number } = {}) =>
+  useQuery({
+    queryKey: keys.backendPayments('staff-reviews', query),
+    queryFn: () => api.backend.payments.staffReviews(query),
+    placeholderData: keepPreviousData,
   });
 
 /* ------------------------------------------------------------------- health */

@@ -5,8 +5,12 @@ import { ChangePasswordForm, useAuth } from '@mitdrone/auth';
 import {
   applyApiError,
   getErrorMessage,
+  useBackendFileDownload,
+  useBackendFiles,
   useBackendOrgAddMember,
   useBackendOrgRemoveMember,
+  useBackendRemoveFile,
+  useBackendUploadFile,
   useUpdateVendorSettings,
   useVendorSettings,
 } from '@mitdrone/sdk';
@@ -36,7 +40,7 @@ import {
   toast,
 } from '@mitdrone/ui';
 import { NIGERIAN_STATES } from '@mitdrone/utils';
-import { useState } from 'react';
+import { useState, type ChangeEvent } from 'react';
 import { useForm, type Resolver } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -237,6 +241,161 @@ function Editor({ vendor, canEdit }: { vendor: Vendor; canEdit: boolean }) {
   );
 }
 
+/** Defensively extracts file rows from a files-list response (live shape is undocumented). */
+function extractDocuments(response: unknown): { id: string; fileName: string; status?: string }[] {
+  const record = (response ?? {}) as Record<string, unknown>;
+  const list: unknown[] = Array.isArray(response)
+    ? response
+    : Array.isArray(record.files)
+      ? (record.files as unknown[])
+      : Array.isArray(record.data)
+        ? (record.data as unknown[])
+        : [];
+  const out: { id: string; fileName: string; status?: string }[] = [];
+  for (const item of list) {
+    if (typeof item !== 'object' || item === null) continue;
+    const r = item as Record<string, unknown>;
+    const id = typeof r.id === 'string' ? r.id : typeof r.fileId === 'string' ? r.fileId : '';
+    if (!id) continue;
+    out.push({
+      id,
+      fileName:
+        typeof r.fileName === 'string'
+          ? r.fileName
+          : typeof r.name === 'string'
+            ? r.name
+            : 'Document',
+      status: typeof r.status === 'string' ? r.status : undefined,
+    });
+  }
+  return out;
+}
+
+/** Organization documents via the backend files API (ORGANIZATION_DOCUMENT uploads). */
+function OrganizationDocuments({ orgId }: { orgId: string }) {
+  const files = useBackendFiles({ purpose: 'ORGANIZATION_DOCUMENT', resourceId: orgId });
+  const uploadFile = useBackendUploadFile();
+  const download = useBackendFileDownload();
+  const remove = useBackendRemoveFile();
+  const documents = extractDocuments(files.data);
+
+  const MAX_SIZE_MB = 10;
+  const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+
+  const handleSelect = async (e: ChangeEvent<HTMLInputElement>) => {
+    const selected = Array.from(e.target.files ?? []);
+    for (const file of selected) {
+      if (file.size > MAX_SIZE_MB * 1024 * 1024) {
+        toast.error(`${file.name} exceeds ${MAX_SIZE_MB}MB limit.`);
+        continue;
+      }
+      if (!ALLOWED_TYPES.includes(file.type)) {
+        toast.error(`${file.name} must be a JPG, PNG, WebP or PDF.`);
+        continue;
+      }
+      try {
+        await uploadFile.mutateAsync({
+          file,
+          purpose: 'ORGANIZATION_DOCUMENT',
+          resourceId: orgId,
+        });
+        toast.success(`${file.name} uploaded`);
+      } catch (err) {
+        toast.error(`Upload failed for ${file.name}: ${getErrorMessage(err)}`);
+      }
+    }
+    e.target.value = '';
+    void files.refetch();
+  };
+
+  const openDownload = async (id: string) => {
+    try {
+      const result = (await download.mutateAsync(id)) as Record<string, unknown>;
+      const nested = (result.file ?? {}) as Record<string, unknown>;
+      const url = [result.url, result.downloadUrl, nested.url, nested.publicUrl].find(
+        (v): v is string => typeof v === 'string' && v.length > 0,
+      );
+      if (url) window.open(url, '_blank', 'noopener');
+      else toast.error('Download link unavailable.');
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  };
+
+  const removeDocument = async (id: string) => {
+    try {
+      await remove.mutateAsync(id);
+      toast.success('Document removed');
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Organization documents</CardTitle>
+        <CardDescription>
+          Registration and compliance documents for your organization. JPG, PNG, WebP or PDF up to
+          10MB.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <label className="hover:border-primary flex cursor-pointer items-center justify-center rounded-lg border border-dashed px-4 py-3 text-sm transition-colors">
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp,application/pdf"
+            multiple
+            className="sr-only"
+            onChange={handleSelect}
+            disabled={uploadFile.isPending}
+          />
+          {uploadFile.isPending ? 'Uploading…' : 'Upload documents'}
+        </label>
+        {files.isPending ? (
+          <Skeleton className="h-16 w-full" />
+        ) : documents.length === 0 ? (
+          <p className="text-muted-foreground text-sm">No documents uploaded yet.</p>
+        ) : (
+          <ul className="space-y-2">
+            {documents.map((doc) => (
+              <li
+                key={doc.id}
+                className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">{doc.fileName}</p>
+                  {doc.status ? (
+                    <p className="text-muted-foreground text-xs">{doc.status}</p>
+                  ) : null}
+                </div>
+                <div className="flex shrink-0 gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    loading={download.isPending}
+                    onClick={() => void openDownload(doc.id)}
+                  >
+                    Download
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    loading={remove.isPending}
+                    onClick={() => void removeDocument(doc.id)}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 export function SettingsView() {
   const { user, can } = useAuth();
   const vendor = useVendorSettings(user?.vendorId);
@@ -255,6 +414,7 @@ export function SettingsView() {
         <Editor vendor={vendor.data} canEdit={can('vendor.settings.edit')} />
       )}
       {user?.vendorId ? <TeamMembers orgId={user.vendorId} /> : null}
+      {user?.vendorId ? <OrganizationDocuments orgId={user.vendorId} /> : null}
       <ChangePasswordForm />
     </>
   );

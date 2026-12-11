@@ -7,6 +7,8 @@ import {
   useBackendArchiveOffer,
   useBackendConfigureRentalTerms,
   useBackendInitializeStock,
+  useBackendOfferImages,
+  useBackendRemoveFile,
   useBackendRentalTerms,
   useBackendStock,
   useBackendSubmitOffer,
@@ -59,6 +61,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 
+import { ProductImageUpload, type UploadedImage } from './product-form';
 
 import type { Product, ProductStatus } from '@mitdrone/types';
 import type { ColumnDef } from '@tanstack/react-table';
@@ -169,7 +172,7 @@ function BackendOfferActions({ orgId, offer }: { orgId: string; offer: BackendOf
   const terms = useBackendRentalTerms(orgId, offer.id);
   const saveTerms = useBackendConfigureRentalTerms(orgId, offer.id);
 
-  const [dialog, setDialog] = useState<'stock' | 'terms'>();
+  const [dialog, setDialog] = useState<'stock' | 'terms' | 'images'>();
   const stockVersion = Number((stock.data as { version?: number } | undefined)?.version ?? 1);
   const hasStock = Boolean(stock.data);
   const termsVersion = Number((terms.data as { version?: number } | undefined)?.version ?? 1);
@@ -245,6 +248,7 @@ function BackendOfferActions({ orgId, offer }: { orgId: string; offer: BackendOf
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setDialog('stock')}>Manage stock</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setDialog('terms')}>Rental terms</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setDialog('images')}>Manage photos</DropdownMenuItem>
           <DropdownMenuSeparator />
           {offer.status === 'draft' || offer.status === 'flagged' ? (
             <DropdownMenuItem disabled={busy} onSelect={() => void run('submit')}>
@@ -379,7 +383,122 @@ function BackendOfferActions({ orgId, offer }: { orgId: string; offer: BackendOf
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={dialog === 'images'} onOpenChange={(o) => !o && setDialog(undefined)}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Listing photos — {offer.title}</DialogTitle>
+            <DialogDescription>Photos shown on the storefront for this listing.</DialogDescription>
+          </DialogHeader>
+          <OfferPhotos offerId={offer.id} />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialog(undefined)}>
+              Done
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
+  );
+}
+
+/** Defensively extracts published images from a catalog-images response (live shape is undocumented). */
+function extractOfferImages(response: unknown): { id?: string; url: string }[] {
+  const record = (response ?? {}) as Record<string, unknown>;
+  const list: unknown[] = Array.isArray(response)
+    ? response
+    : Array.isArray(record.images)
+      ? (record.images as unknown[])
+      : Array.isArray(record.data)
+        ? (record.data as unknown[])
+        : Array.isArray(record.files)
+          ? (record.files as unknown[])
+          : [];
+  const out: { id?: string; url: string }[] = [];
+  for (const item of list) {
+    if (typeof item === 'string' && item.length > 0) {
+      out.push({ url: item });
+    } else if (typeof item === 'object' && item !== null) {
+      const r = item as Record<string, unknown>;
+      const url =
+        typeof r.url === 'string' ? r.url : typeof r.publicUrl === 'string' ? r.publicUrl : '';
+      if (url.length > 0) {
+        out.push({
+          id: typeof r.id === 'string' ? r.id : typeof r.fileId === 'string' ? r.fileId : undefined,
+          url,
+        });
+      }
+    }
+  }
+  return out;
+}
+
+/** Published offer photos (catalog images endpoint) + OFFER_IMAGE uploads to R2. */
+function OfferPhotos({ offerId }: { offerId: string }) {
+  const images = useBackendOfferImages(offerId);
+  const removeFile = useBackendRemoveFile();
+  const [uploaded, setUploaded] = useState<UploadedImage[]>([]);
+  const published = extractOfferImages(images.data);
+
+  const handleChange = (next: UploadedImage[]) => {
+    setUploaded(next);
+    void images.refetch();
+  };
+
+  const removePublished = async (id: string) => {
+    try {
+      await removeFile.mutateAsync(id);
+      toast.success('Photo removed');
+      void images.refetch();
+    } catch (e) {
+      toast.error(getErrorMessage(e));
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      {images.isPending ? (
+        <Skeleton className="h-24 w-full" />
+      ) : published.length > 0 ? (
+        <div className="grid grid-cols-3 gap-2">
+          {published.map((img, i) => (
+            <div
+              key={`${img.url}-${i}`}
+              className="relative aspect-square overflow-hidden rounded-lg border"
+            >
+              <Image
+                src={img.url}
+                alt={`Offer photo ${i + 1}`}
+                fill
+                sizes="(max-width: 640px) 33vw, 160px"
+                className="h-full w-full object-cover"
+              />
+              {img.id ? (
+                <Button
+                  variant="destructive"
+                  size="icon"
+                  className="absolute right-1 top-1"
+                  aria-label={`Remove photo ${i + 1}`}
+                  onClick={() => void removePublished(img.id ?? '')}
+                >
+                  ×
+                </Button>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="text-muted-foreground text-sm">
+          No published photos yet. Uploaded photos appear here once saved.
+        </p>
+      )}
+      <ProductImageUpload
+        value={uploaded}
+        onChange={handleChange}
+        resourceId={offerId}
+        purpose="OFFER_IMAGE"
+      />
+    </div>
   );
 }
 
