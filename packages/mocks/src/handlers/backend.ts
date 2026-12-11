@@ -5,7 +5,7 @@ import { getDb, nextId } from '../db';
 import { ApiError, created, notFound, readBody, requireUser, route } from '../http';
 import { isCustomer, sortNewest } from '../lib';
 
-import type { Address, Money, Order } from '@mitdrone/types';
+import type { Address, Money, Order, PaymentStatus } from '@mitdrone/types';
 
 const passthrough = z.object({}).passthrough();
 
@@ -783,6 +783,29 @@ export const orderHandlers = [
     const order = getDb().orders.find((o) => o.id === params.id && o.customerId === user.id);
     if (!order) throw notFound('Order');
     return paymentStatusFor(order);
+  }),
+
+  route('get', '/staff/payments/reviews', ({ request }) => {
+    requireUser(request);
+    const db = getDb();
+    const reviews = db.payments
+      .filter((p) => p.status === ('pending_review' as unknown as PaymentStatus))
+      .map((p) => {
+        const order = db.orders.find((o) => o.id === p.orderId);
+        const vendorName = order?.vendorIds
+          ? (db.vendors.find((v) => order.vendorIds.includes(v.id))?.name ?? 'Unknown')
+          : 'Unknown';
+        return {
+          id: p.id,
+          orderId: p.orderId,
+          vendorName,
+          amount: p.amount,
+          status: 'pending_review',
+          createdAt: p.createdAt,
+          reviewReason: null,
+        };
+      });
+    return { reviews, total: reviews.length };
   }),
 ];
 
