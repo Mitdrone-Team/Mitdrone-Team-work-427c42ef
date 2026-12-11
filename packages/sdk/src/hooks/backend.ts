@@ -406,17 +406,35 @@ export const useVerifyOrderPayment = (id: string) =>
 const pickStringField = (record: Record<string, unknown>, keys: string[]): string | undefined =>
   keys.map((k) => record[k]).find((v): v is string => typeof v === 'string' && v.length > 0);
 
+const pickRecord = (value: unknown): Record<string, unknown> | undefined =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+
+const pickHeaders = (value: unknown): Record<string, string> | undefined => {
+  const record = pickRecord(value);
+  if (!record) return undefined;
+  const headers: Record<string, string> = {};
+  for (const [k, v] of Object.entries(record)) {
+    if (typeof v === 'string') headers[k] = v;
+  }
+  return Object.keys(headers).length > 0 ? headers : undefined;
+};
+
 export interface BackendUploadedFile {
   id: string;
   url: string;
 }
 
 /**
- * R2 presigned-upload flow: create an upload session on the backend, PUT the
- * file bytes directly to object storage, then complete the upload to obtain
- * the public URL. The spec leaves the session/complete response bodies
- * undocumented, so field names are resolved defensively (uploadUrl /
- * presignedUrl, publicUrl / url) and a missing value fails loudly.
+ * Backend R2 presigned-upload flow:
+ *   1. `POST /files/uploads` (login cookie + CSRF, handled by the ApiClient)
+ *      returns `{ upload: { url, headers }, file: { id, ... } }`.
+ *   2. PUT the bytes directly to `upload.url` with exactly `upload.headers`
+ *      and no credentials (direct-to-storage).
+ *   3. `POST /files/{id}/complete` (cookie + CSRF) finalises the upload.
+ * Top-level field fallbacks are retained for compatibility with older mock
+ * shapes; a missing URL/id fails loudly.
  */
 export const useBackendUploadFile = () =>
   useMutation({
@@ -433,27 +451,35 @@ export const useBackendUploadFile = () =>
         contentType,
         sizeBytes: input.file.size,
       })) as Record<string, unknown>;
-      const uploadUrl = pickStringField(session, [
-        'uploadUrl',
-        'presignedUrl',
-        'presignedPUTUrl',
-        'url',
-      ]);
-      const fileId = pickStringField(session, ['id', 'fileId', 'file_id']);
+      const upload = pickRecord(session.upload);
+      const fileRecord = pickRecord(session.file);
+      const uploadUrl =
+        pickStringField(upload ?? {}, ['url', 'uploadUrl', 'presignedUrl', 'presignedPUTUrl']) ??
+        pickStringField(session, ['uploadUrl', 'presignedUrl', 'presignedPUTUrl']);
+      const uploadHeaders = pickHeaders(upload?.headers) ?? pickHeaders(session.headers);
+      const fileId =
+        pickStringField(fileRecord ?? {}, ['id', 'fileId', 'file_id']) ??
+        pickStringField(upload ?? {}, ['fileId', 'id', 'file_id']) ??
+        pickStringField(session, ['id', 'fileId', 'file_id']);
       if (!uploadUrl || !fileId) {
         throw new Error('Upload session response did not include a presigned URL');
       }
       const putResponse = await fetch(uploadUrl, {
         method: 'PUT',
-        headers: { 'Content-Type': contentType },
+        headers: uploadHeaders ?? { 'Content-Type': contentType },
         body: input.file,
+        credentials: 'omit',
       });
       if (!putResponse.ok) {
         throw new Error(`Storage upload failed (${putResponse.status})`);
       }
       const completed = (await api.backend.files.complete(fileId)) as Record<string, unknown>;
+      const completedRecord =
+        pickRecord(completed.file) ?? pickRecord(completed.upload) ?? completed;
       const url =
-        pickStringField(completed ?? {}, ['publicUrl', 'url', 'downloadUrl', 'public_url']) ??
+        pickStringField(completedRecord, ['publicUrl', 'url', 'downloadUrl', 'public_url']) ??
+        pickStringField(completed, ['publicUrl', 'url', 'downloadUrl', 'public_url']) ??
+        pickStringField(fileRecord ?? {}, ['publicUrl', 'url', 'public_url']) ??
         pickStringField(session, ['publicUrl', 'url', 'public_url']);
       if (!url) {
         throw new Error('Upload completed but the server did not return a public URL');

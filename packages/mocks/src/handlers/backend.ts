@@ -783,6 +783,11 @@ export const fileHandlers = [
     return {
       ...file,
       uploadUrl: `https://storage.mitdrone.example/files/${id}/content`,
+      upload: {
+        url: `https://storage.mitdrone.example/files/${id}/content`,
+        headers: { 'Content-Type': body.contentType },
+      },
+      file: { ...file, url: publicUrl },
     };
   }),
 
@@ -804,7 +809,7 @@ export const fileHandlers = [
     const file = storedFiles.get(params.id ?? '');
     if (!file) throw notFound('File');
     file.status = 'complete';
-    return { ...file, url: file.publicUrl };
+    return { ...file, url: file.publicUrl, file: { ...file, url: file.publicUrl } };
   }),
 
   route('get', '/files', ({ url, request }) => {

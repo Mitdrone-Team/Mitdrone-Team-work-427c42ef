@@ -3,6 +3,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useAuth } from '@mitdrone/auth';
 import {
+  api,
   applyApiError,
   getErrorMessage,
   isApiError,
@@ -76,37 +77,79 @@ interface UploadedImage {
 /**
  * Uploads via the backend's presigned R2 flow (create upload session → PUT
  * bytes to storage → complete), so no third-party upload credentials live in
- * the browser. `resourceId` is the existing product id in edit mode; in
- * create mode the vendor's organization id is used until the product exists.
+ * the browser. `resourceId` must be the existing product id (PRODUCT_IMAGE
+ * purpose). In create mode there is no product yet, so uploads are deferred:
+ * files queue locally and the editor uploads them right after creation.
  */
 function ProductImageUpload({
   value,
   onChange,
   resourceId,
+  deferUpload = false,
+  onPendingChange,
 }: {
   value: UploadedImage[];
   onChange: (v: UploadedImage[]) => void;
   resourceId: string;
+  deferUpload?: boolean;
+  onPendingChange?: (files: File[]) => void;
 }) {
   const uploadFile = useBackendUploadFile();
+  const [pending, setPending] = useState<{ file: File; previewUrl: string }[]>([]);
 
   const MAX_IMAGES = 5;
   const MAX_SIZE_MB = 5;
   const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
+  const emitPending = (next: { file: File; previewUrl: string }[]) => {
+    setPending(next);
+    onPendingChange?.(next.map((item) => item.file));
+  };
+
+  const validateFile = (file: File): string | null => {
+    if (file.size > MAX_SIZE_MB * 1024 * 1024)
+      return `${file.name} exceeds ${MAX_SIZE_MB}MB limit.`;
+    if (!ALLOWED_TYPES.includes(file.type)) return `${file.name} must be a JPG, PNG or WebP image.`;
+    return null;
+  };
+
+  const removePending = (index: number) => {
+    const next = pending.filter((_, i) => i !== index);
+    const removed = pending[index];
+    if (removed?.previewUrl) URL.revokeObjectURL(removed.previewUrl);
+    emitPending(next);
+  };
+
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
     if (files.length === 0) return;
 
+    if (deferUpload) {
+      const next = [...pending];
+      for (const file of files) {
+        if (value.length + next.length >= MAX_IMAGES) break;
+        const error = validateFile(file);
+        if (error) {
+          toast.error(error);
+          continue;
+        }
+        next.push({
+          file,
+          previewUrl:
+            typeof URL !== 'undefined' && 'createObjectURL' in URL ? URL.createObjectURL(file) : '',
+        });
+      }
+      emitPending(next);
+      e.target.value = '';
+      return;
+    }
+
     const next = [...value];
     for (const file of files) {
       if (next.length >= MAX_IMAGES) break;
-      if (file.size > MAX_SIZE_MB * 1024 * 1024) {
-        toast.error(`${file.name} exceeds ${MAX_SIZE_MB}MB limit.`);
-        continue;
-      }
-      if (!ALLOWED_TYPES.includes(file.type)) {
-        toast.error(`${file.name} must be a JPG, PNG or WebP image.`);
+      const error = validateFile(file);
+      if (error) {
+        toast.error(error);
         continue;
       }
 
@@ -135,7 +178,7 @@ function ProductImageUpload({
       <div className="flex items-center gap-2">
         <span className="text-sm font-medium leading-none">Product photos</span>
         <p className="text-muted-foreground text-xs">
-          {value.length}/{MAX_IMAGES} images
+          {value.length + pending.length}/{MAX_IMAGES} images
         </p>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -158,7 +201,38 @@ function ProductImageUpload({
             </Button>
           </div>
         ))}
-        {value.length < MAX_IMAGES && (
+        {pending.map((item, i) => (
+          <div
+            key={`${item.file.name}-${i}`}
+            className="relative aspect-square overflow-hidden rounded-lg border"
+          >
+            {item.previewUrl ? (
+              <Image
+                src={item.previewUrl}
+                alt={item.file.name}
+                className="h-full w-full object-cover"
+                fill
+                sizes="(max-width: 640px) 100vw, 50vw"
+              />
+            ) : (
+              <div className="text-muted-foreground flex h-full w-full items-center justify-center p-2 text-center text-xs">
+                {item.file.name}
+              </div>
+            )}
+            <span className="absolute left-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-medium text-white">
+              After save
+            </span>
+            <Button
+              variant="destructive"
+              size="icon"
+              className="absolute right-1 top-1"
+              onClick={() => removePending(i)}
+            >
+              ×
+            </Button>
+          </div>
+        ))}
+        {value.length + pending.length < MAX_IMAGES && (
           <label className="hover:border-primary flex aspect-square cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed transition-colors">
             <input
               type="file"
@@ -184,6 +258,11 @@ function ProductImageUpload({
           </label>
         )}
       </div>
+      {pending.length > 0 && (
+        <p className="text-muted-foreground text-xs">
+          Photos are queued and will upload right after the product is saved.
+        </p>
+      )}
       {value.length > 0 && (
         <p className="text-muted-foreground text-xs">
           Images are uploaded to secure storage and appear on the storefront after approval.
@@ -221,6 +300,8 @@ function Editor({ product }: { product?: Product }) {
   const create = useCreateProduct(v);
   const update = useUpdateProduct(v, product?.id ?? '');
   const [images, setImages] = useState<UploadedImage[]>([]);
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const uploadFile = useBackendUploadFile();
   const form = useForm<Input, unknown, ProductFormValues>({
     resolver: zodResolver(productFormSchema) as unknown as Resolver<
       Input,
@@ -262,8 +343,26 @@ function Editor({ product }: { product?: Product }) {
         className="space-y-6"
         onSubmit={form.handleSubmit(async (values) => {
           try {
-            if (product) await update.mutateAsync({ ...values, listingType: 'sale' });
-            else await create.mutateAsync({ ...values, listingType: 'sale' });
+            if (product) {
+              await update.mutateAsync({ ...values, listingType: 'sale' });
+            } else {
+              const created = await create.mutateAsync({ ...values, listingType: 'sale' });
+              if (pendingFiles.length > 0) {
+                const uploadedImages: { url: string; alt: string }[] = [];
+                for (const [i, file] of pendingFiles.entries()) {
+                  const uploaded = await uploadFile.mutateAsync({
+                    file,
+                    purpose: 'PRODUCT_IMAGE',
+                    resourceId: created.id,
+                  });
+                  uploadedImages.push({
+                    url: uploaded.url,
+                    alt: i === 0 ? 'Primary image' : `View ${i + 1}`,
+                  });
+                }
+                await api.seller.updateProduct(v, created.id, { images: uploadedImages });
+              }
+            }
             toast.success(
               product ? 'Product updated' : 'Product submitted for review',
               product ? undefined : { description: 'It goes live once Mitdrone approves it.' },
@@ -353,7 +452,9 @@ function Editor({ product }: { product?: Product }) {
                 <ProductImageUpload
                   value={images}
                   onChange={handleImagesChange}
-                  resourceId={product?.id ?? v}
+                  resourceId={product?.id ?? ''}
+                  deferUpload={!product}
+                  onPendingChange={setPendingFiles}
                 />
               </CardContent>
             </Card>
