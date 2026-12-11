@@ -146,18 +146,22 @@ describe('client', () => {
     expect(fetch).toHaveBeenCalledOnce();
   });
 
-  it('fails closed when no CSRF token is configured', async () => {
-    configureApiClient({ getCsrfToken: undefined });
-    await expect(
-      api.me.addAddress({
-        fullName: 'Ibrahim Musa',
-        phone: '08031234567',
-        line1: '12 Zaria Road',
-        city: 'Zaria',
-        state: 'Kaduna',
-        country: 'NG',
-      }),
-    ).rejects.toMatchObject({ code: 'csrf_token_unavailable' });
+  it('sends the mutation without a CSRF header when no token is configured', async () => {
+    const fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      expect(init?.credentials).toBe('include');
+      expect(new Headers(init?.headers).get('x-csrf-token')).toBeNull();
+      return Response.json({ id: 'address-1' });
+    });
+    configureApiClient({ fetch, getCsrfToken: undefined });
+    await api.me.addAddress({
+      fullName: 'Ibrahim Musa',
+      phone: '08031234567',
+      line1: '12 Zaria Road',
+      city: 'Zaria',
+      state: 'Kaduna',
+      country: 'NG',
+    });
+    expect(fetch).toHaveBeenCalledOnce();
   });
 });
 

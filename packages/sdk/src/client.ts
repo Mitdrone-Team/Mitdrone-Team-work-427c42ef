@@ -17,7 +17,7 @@ export interface ClientConfig {
   baseUrl: string;
   /** Optional legacy bearer token hook for mock/demo API calls only. */
   getAccessToken?: (() => string | null | undefined) | undefined;
-  /** Supplies the backend-issued CSRF token; its acquisition mechanism is backend-defined. */
+  /** Supplies the backend-issued CSRF token, when the backend provides one (login/session response or readable cookie). */
   getCsrfToken?: (() => string | null | undefined | Promise<string | null | undefined>) | undefined;
   /** Called when an authenticated request receives a 401. */
   onAuthFailure?: (() => void) | undefined;
@@ -34,7 +34,12 @@ export interface RequestOptions {
   headers?: Record<string, string> | undefined;
   /** Set false for public endpoints such as login. Default true. */
   auth?: boolean | undefined;
-  /** Override CSRF behavior. Authenticated mutations require a token by default. */
+  /**
+   * Attach `x-csrf-token` when a token is available. Default: authenticated
+   * non-GET requests. The header is attached if the configured getter (or a
+   * readable CSRF cookie) yields a token; otherwise the request is sent
+   * without it and the backend decides whether to accept it.
+   */
   csrf?: boolean | undefined;
   /** Override the base URL for this request (e.g. health endpoints outside /api/v1). */
   baseUrlOverride?: string | undefined;
@@ -69,6 +74,24 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
+const CSRF_COOKIE_NAMES = ['csrf-token', 'x-csrf-token', 'mitdrone_csrf', 'csrfToken'] as const;
+
+/** Reads a CSRF token from a JS-readable cookie, if the backend sets one. */
+function csrfTokenFromCookie(): string | null {
+  if (typeof document === 'undefined') return null;
+  for (const name of CSRF_COOKIE_NAMES) {
+    const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
+    if (match?.[1]) {
+      try {
+        return decodeURIComponent(match[1]);
+      } catch {
+        return match[1];
+      }
+    }
+  }
+  return null;
+}
+
 export class ApiClient {
   private config: ClientConfig;
 
@@ -89,10 +112,10 @@ export class ApiClient {
     const url = `${baseUrl.replace(/\/$/, '')}${buildPath(pattern, options.params)}${toQueryString(options.query)}`;
     const useAuth = options.auth !== false;
     const token = useAuth ? (this.config.getAccessToken?.() ?? null) : null;
-    const requireCsrf = options.csrf ?? (useAuth && method !== 'GET');
+    const attachCsrf = options.csrf ?? (useAuth && method !== 'GET');
     let response: Response;
     try {
-      response = await this.send(method, url, options, token, requireCsrf);
+      response = await this.send(method, url, options, token, attachCsrf);
     } catch (error) {
       if (error instanceof ApiClientError) this.config.onError?.(error);
       throw error;
@@ -106,22 +129,14 @@ export class ApiClient {
     url: string,
     options: RequestOptions,
     token: string | null,
-    requireCsrf: boolean,
+    attachCsrf: boolean,
   ): Promise<Response> {
     const headers: Record<string, string> = { Accept: 'application/json', ...options.headers };
     const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
     if (options.body !== undefined && !isFormData) headers['Content-Type'] = 'application/json';
-    if (requireCsrf) {
-      const csrfToken = await this.config.getCsrfToken?.();
-      if (!csrfToken) {
-        throw new ApiClientError({
-          status: 403,
-          code: 'csrf_token_unavailable',
-          message:
-            'This request requires a CSRF token, but the backend has not documented how to obtain one.',
-        });
-      }
-      headers['x-csrf-token'] = csrfToken;
+    if (attachCsrf) {
+      const csrfToken = (await this.config.getCsrfToken?.()) ?? csrfTokenFromCookie();
+      if (csrfToken) headers['x-csrf-token'] = csrfToken;
     }
     if (token) headers['Authorization'] = `Bearer ${token}`;
     const init: RequestInit & { next?: RequestOptions['next'] } = {

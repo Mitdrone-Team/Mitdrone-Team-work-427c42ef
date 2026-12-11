@@ -556,25 +556,25 @@ describe('backend endpoints - credentials and CSRF', () => {
     expect(new Headers(lastInit?.headers).get('x-csrf-token')).toBeNull();
   });
 
-  it('fails closed when no CSRF token is configured on mutations', async () => {
+  it('sends the mutation without a CSRF header when no token is configured', async () => {
     configureApiClient({ getCsrfToken: undefined });
-    await expect(
-      api.backend.organizations.apply({
-        acceptedTerms: true,
-        termsVersion: 'v1',
-        name: 'Test',
-        businessEmail: 't@t.test',
-        phone: '+2348000000000',
-        ownerFullName: 'Test',
-        businessAddress: 'Addr',
-        location: 'Loc',
-        businessType: 'INDIVIDUAL_SELLER',
-        businessRegistrationDetails: 'Reg',
-        productCategories: ['drones'],
-        description: 'Desc',
-        capabilities: ['SALES'],
-      }),
-    ).rejects.toMatchObject({ code: 'csrf_token_unavailable' });
+    await api.backend.organizations.apply({
+      acceptedTerms: true,
+      termsVersion: 'v1',
+      name: 'Test',
+      businessEmail: 't@t.test',
+      phone: '+2348000000000',
+      ownerFullName: 'Test',
+      businessAddress: 'Addr',
+      location: 'Loc',
+      businessType: 'INDIVIDUAL_SELLER',
+      productCategories: ['drones'],
+      description: 'Desc',
+      capabilities: ['SALES'],
+    });
+    expect(lastInit?.method).toBe('POST');
+    expect(lastUrl).toBe(`${BASE}/organizations/applications`);
+    expect(new Headers(lastInit?.headers).get('x-csrf-token')).toBeNull();
   });
 });
 

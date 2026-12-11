@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { CurrencyCode, VerifyPaymentResponse } from '@mitdrone/types';
+import type { CurrencyCode } from '@mitdrone/types';
 
 import { lookupOrderId } from '@/lib/paystack';
 
@@ -23,10 +23,53 @@ interface CheckError {
 
 const TRANSIENT = new Set([0, 429, 500, 502, 503, 504]);
 
-function formatAmount(payment: VerifyPaymentResponse): string {
+type PaymentPhase = 'SUCCEEDED' | 'REVIEW_REQUIRED' | 'PENDING';
+
+interface NormalizedPayment {
+  status: PaymentPhase;
+  amountMinor?: string;
+  currency?: string;
+  orderId: string;
+}
+
+function pick(obj: unknown, key: string): unknown {
+  return typeof obj === 'object' && obj !== null
+    ? (obj as Record<string, unknown>)[key]
+    : undefined;
+}
+
+/**
+ * The payment-verify response body is undocumented in the backend spec, so
+ * fields are read defensively (top-level or nested under `payment`/`data`,
+ * money as `amountMinor` or an `{ amount, currency }` object).
+ */
+function normalizePayment(raw: unknown, fallbackOrderId: string): NormalizedPayment {
+  const nested = pick(raw, 'payment') ?? pick(raw, 'data') ?? raw;
+  const money = pick(nested, 'amount');
+  const statusRaw = String(pick(nested, 'status') ?? pick(raw, 'status') ?? '').toUpperCase();
+  const status: PaymentPhase =
+    statusRaw === 'SUCCEEDED' || statusRaw === 'SUCCESS' || statusRaw === 'PAID'
+      ? 'SUCCEEDED'
+      : statusRaw === 'REVIEW_REQUIRED'
+        ? 'REVIEW_REQUIRED'
+        : 'PENDING';
+  const amountMinorRaw =
+    pick(nested, 'amountMinor') ?? pick(money, 'minor') ?? pick(nested, 'totalMinor');
+  const currencyRaw = pick(nested, 'currency') ?? pick(money, 'currency');
+  const orderIdRaw = pick(nested, 'orderId') ?? pick(raw, 'orderId');
+  return {
+    status,
+    amountMinor: amountMinorRaw === undefined ? undefined : String(amountMinorRaw),
+    currency: typeof currencyRaw === 'string' ? currencyRaw : undefined,
+    orderId: typeof orderIdRaw === 'string' && orderIdRaw ? orderIdRaw : fallbackOrderId,
+  };
+}
+
+function formatAmount(payment: NormalizedPayment): string | undefined {
+  if (payment.amountMinor === undefined) return undefined;
   const minor = Number(payment.amountMinor);
-  if (!Number.isFinite(minor)) return payment.amountMinor;
-  return formatCurrency(minor, payment.currency as CurrencyCode);
+  if (!Number.isFinite(minor)) return undefined;
+  return formatCurrency(minor, (payment.currency ?? 'NGN') as CurrencyCode);
 }
 
 export function PaymentComplete() {
@@ -35,7 +78,7 @@ export function PaymentComplete() {
   const { restore } = useAuth();
 
   const [phase, setPhase] = useState<Phase>('checking');
-  const [payment, setPayment] = useState<VerifyPaymentResponse>();
+  const [payment, setPayment] = useState<NormalizedPayment>();
   const [error, setError] = useState<CheckError>();
   const running = useRef(false);
   const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -55,9 +98,10 @@ export function PaymentComplete() {
         // Restore the cookie-backed session and obtain the CSRF token.
         await restore();
         const result = await api.backend.orders.verifyPayment(orderId);
-        setPayment(result);
-        if (result.status === 'SUCCEEDED') setPhase('succeeded');
-        else if (result.status === 'REVIEW_REQUIRED') setPhase('review');
+        const normalized = normalizePayment(result, orderId);
+        setPayment(normalized);
+        if (normalized.status === 'SUCCEEDED') setPhase('succeeded');
+        else if (normalized.status === 'REVIEW_REQUIRED') setPhase('review');
         else setPhase('pending');
       } catch (e) {
         const status = isApiError(e) ? e.status : 0;
@@ -141,7 +185,8 @@ export function PaymentComplete() {
           <div className="space-y-4">
             <h1 className="text-xl font-semibold tracking-tight">Payment confirmed</h1>
             <p className="text-muted-foreground text-sm">
-              We received your payment of {formatAmount(payment)}. Your order is confirmed.
+              We received your payment{formatAmount(payment) ? ` of ${formatAmount(payment)}` : ''}.
+              Your order is confirmed.
             </p>
             <Button asChild className="w-full">
               <Link href={`/account/orders/${payment.orderId}`}>View your order</Link>

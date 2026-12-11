@@ -752,7 +752,56 @@ export const orderHandlers = [
     requireUser(request);
     return { id: params.id, status: 'cancelled' };
   }),
+
+  route('post', '/orders/:id/payment', ({ params, request }) => {
+    const user = requireUser(request);
+    const order = getDb().orders.find((o) => o.id === params.id && o.customerId === user.id);
+    if (!order) throw notFound('Order');
+    const payment = getDb().payments.find((p) => p.orderId === order.id);
+    const reference = payment?.providerReference ?? nextId('ref');
+    return {
+      orderId: order.id,
+      reference,
+      authorizationUrl: `https://checkout.paystack.example/${reference}`,
+      accessCode: `mock-${reference}`,
+      amountMinor: String(Math.round(order.total.amount * 100)),
+      currency: order.total.currency,
+      status: 'PENDING' as const,
+      expiresAt: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+    };
+  }),
+
+  route('post', '/orders/:id/payment/verify', ({ params, request }) => {
+    const user = requireUser(request);
+    const order = getDb().orders.find((o) => o.id === params.id && o.customerId === user.id);
+    if (!order) throw notFound('Order');
+    return paymentStatusFor(order);
+  }),
+
+  route('get', '/orders/:id/payment', ({ params, request }) => {
+    const user = requireUser(request);
+    const order = getDb().orders.find((o) => o.id === params.id && o.customerId === user.id);
+    if (!order) throw notFound('Order');
+    return paymentStatusFor(order);
+  }),
 ];
+
+/** Mock Paystack payment status payload (backend response shape is undocumented). */
+function paymentStatusFor(order: Order) {
+  const payment = getDb().payments.find((p) => p.orderId === order.id);
+  const now = new Date().toISOString();
+  return {
+    orderId: order.id,
+    reference: payment?.providerReference ?? order.id,
+    provider: 'paystack',
+    status: payment?.status === 'succeeded' ? ('SUCCEEDED' as const) : ('PENDING' as const),
+    amountMinor: String(Math.round(order.total.amount * 100)),
+    currency: order.total.currency,
+    paidAt: payment?.status === 'succeeded' ? (payment.createdAt ?? now) : null,
+    verifiedAt: now,
+    reviewReason: null,
+  };
+}
 
 interface StoredFile {
   id: string;

@@ -9,10 +9,12 @@
  * Response bodies that are undocumented in the spec (`{}`) are typed as
  * `unknown`. No frontend response schemas are fabricated.
  *
- * CSRF: Authenticated mutations require `x-csrf-token`. The SDK client enforces
- * fail-closed behaviour when `getCsrfToken` is not configured — authenticated
- * mutations throw `csrf_token_unavailable` until the backend documents the
- * token acquisition mechanism.
+ * CSRF: The spec lists `x-csrf-token` as an optional header on inventory,
+ * reservation, order and checkout-terms operations (required only on logout).
+ * The client attaches the token whenever one is available — from
+ * `getCsrfToken` (populated by the auth controller from login/session
+ * responses) or a readable CSRF cookie — and otherwise sends the request
+ * without it, letting the backend decide. Tokens are never fabricated.
  *
  * Idempotency: Reservation creation and order creation require an
  * `Idempotency-Key` header. Use `generateIdempotencyKey()` from
@@ -248,7 +250,9 @@ export const backendEndpoints = (c: ApiClient) => ({
         csrf: true,
       }),
     getStock: (organizationId: string, offerId: string) =>
-      c.request<unknown>('GET', backendRoutes.inventory.stock(organizationId, offerId)),
+      c.request<unknown>('GET', backendRoutes.inventory.stock(organizationId, offerId), {
+        csrf: true,
+      }),
     adjustStock: (organizationId: string, offerId: string, body: AdjustStockDto) =>
       c.request<unknown>(
         'POST',
@@ -261,7 +265,9 @@ export const backendEndpoints = (c: ApiClient) => ({
         csrf: true,
       }),
     getRentalTerms: (organizationId: string, offerId: string) =>
-      c.request<unknown>('GET', backendRoutes.inventory.rentalTerms(organizationId, offerId)),
+      c.request<unknown>('GET', backendRoutes.inventory.rentalTerms(organizationId, offerId), {
+        csrf: true,
+      }),
     createAsset: (organizationId: string, body: CreateAssetDto) =>
       c.request<unknown>('POST', backendRoutes.inventory.assets(organizationId), {
         body,
@@ -274,7 +280,11 @@ export const backendEndpoints = (c: ApiClient) => ({
         limit?: number;
         status?: string;
       },
-    ) => c.request<unknown>('GET', backendRoutes.inventory.assets(organizationId), { query }),
+    ) =>
+      c.request<unknown>('GET', backendRoutes.inventory.assets(organizationId), {
+        query,
+        csrf: true,
+      }),
     updateAsset: (organizationId: string, id: string, body: UpdateAssetDto) =>
       c.request<unknown>('PATCH', backendRoutes.inventory.asset(organizationId, id), {
         body,
@@ -298,6 +308,7 @@ export const backendEndpoints = (c: ApiClient) => ({
     ) =>
       c.request<unknown>('GET', backendRoutes.inventory.assetCalendar(organizationId, id), {
         query,
+        csrf: true,
       }),
   },
 
@@ -324,7 +335,9 @@ export const backendEndpoints = (c: ApiClient) => ({
         csrf: true,
       }),
     getCheckoutTerms: (offerId: string) =>
-      c.request<unknown>('GET', backendRoutes.staffCatalog.checkoutTerms(offerId)),
+      c.request<unknown>('GET', backendRoutes.staffCatalog.checkoutTerms(offerId), {
+        csrf: true,
+      }),
     putCheckoutTerms: (offerId: string, body: CheckoutTermsDto) =>
       c.request<unknown>('PUT', backendRoutes.staffCatalog.checkoutTerms(offerId), {
         body,
@@ -335,7 +348,7 @@ export const backendEndpoints = (c: ApiClient) => ({
   /* --------------------------------------------------------------- reservations */
   reservations: {
     list: (query: { page?: number; limit?: number } = {}) =>
-      c.request<unknown>('GET', backendRoutes.reservations.list, { query }),
+      c.request<unknown>('GET', backendRoutes.reservations.list, { query, csrf: true }),
     create: (body: CreateHoldDto, idempotencyKey?: string) =>
       c.request<unknown>(
         'POST',
@@ -345,7 +358,8 @@ export const backendEndpoints = (c: ApiClient) => ({
           idempotencyHeaders(idempotencyKey ?? generateIdempotencyKey()),
         ),
       ),
-    detail: (id: string) => c.request<unknown>('GET', backendRoutes.reservations.detail(id)),
+    detail: (id: string) =>
+      c.request<unknown>('GET', backendRoutes.reservations.detail(id), { csrf: true }),
     release: (id: string) =>
       c.request<unknown>('POST', backendRoutes.reservations.release(id), { csrf: true }),
     checkoutQuote: (id: string) =>
@@ -355,7 +369,7 @@ export const backendEndpoints = (c: ApiClient) => ({
   /* ------------------------------------------------------------------- orders */
   orders: {
     list: (query: { page?: number; limit?: number } = {}, options?: { signal?: AbortSignal }) =>
-      c.request<unknown>('GET', backendRoutes.orders.list, { query, ...options }),
+      c.request<unknown>('GET', backendRoutes.orders.list, { query, csrf: true, ...options }),
     create: (body: CreateOrderDto, idempotencyKey?: string) =>
       c.request<unknown>(
         'POST',
@@ -366,7 +380,7 @@ export const backendEndpoints = (c: ApiClient) => ({
         ),
       ),
     detail: (id: string, options?: { signal?: AbortSignal }) =>
-      c.request<unknown>('GET', backendRoutes.orders.detail(id), options),
+      c.request<unknown>('GET', backendRoutes.orders.detail(id), { csrf: true, ...options }),
     cancel: (id: string) =>
       c.request<unknown>('POST', backendRoutes.orders.cancel(id), { csrf: true }),
     initializePayment: (id: string) =>
@@ -378,7 +392,7 @@ export const backendEndpoints = (c: ApiClient) => ({
         csrf: true,
       }),
     getPayment: (id: string) =>
-      c.request<VerifyPaymentResponse>('GET', backendRoutes.orders.payment(id)),
+      c.request<VerifyPaymentResponse>('GET', backendRoutes.orders.payment(id), { csrf: true }),
   },
 
   /* ------------------------------------------------------------------- payments */
