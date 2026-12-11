@@ -18,7 +18,7 @@ import { z } from 'zod';
 
 import { getDb, nextId, type Db } from '../db';
 import { ApiError, created, notFound, paginate, readBody, requireUser, route } from '../http';
-import { isCustomer, sortNewest } from '../lib';
+import { isCustomer, publicOrder, sortNewest } from '../lib';
 
 /* ------------------------------------------------------------- cart pricing */
 
@@ -169,12 +169,7 @@ export const shopHandlers = [
     const orderId = nextId('ord');
     const paymentId = nextId('pay');
     const vendorIds = [...new Set(cart.items.map((i) => i.vendorId))];
-    const commission = cart.items.reduce((s, i) => {
-      const rate =
-        db.vendors.find((v) => v.id === i.vendorId)?.commissionRate ??
-        db.settings.defaultCommissionRate;
-      return s + Math.round(i.unitPrice.amount * i.quantity * rate);
-    }, 0);
+    const commission = Math.round(cart.subtotal.amount * db.settings.defaultCommissionRate);
     const address: Address = {
       id: nextId('addr'),
       isDefault: false,
@@ -248,7 +243,7 @@ export const shopHandlers = [
           createdAt: now,
         });
     }
-    return created(order);
+    return created(publicOrder(order));
   }),
 
   route('get', routes.me.profile, ({ request }) => requireUser(request)),
@@ -267,7 +262,9 @@ export const shopHandlers = [
     const status = url.searchParams.get('status');
     return paginate(
       sortNewest(
-        getDb().orders.filter((o) => o.customerId === user.id && (!status || o.status === status)),
+        getDb()
+          .orders.filter((o) => o.customerId === user.id && (!status || o.status === status))
+          .map(publicOrder),
       ),
       url,
       10,
@@ -278,7 +275,7 @@ export const shopHandlers = [
     const user = requireUser(request);
     const order = getDb().orders.find((o) => o.id === params['id'] && o.customerId === user.id);
     if (!order) throw notFound('Order');
-    return order;
+    return publicOrder(order);
   }),
 
   route('get', routes.me.addresses, ({ request }) => {

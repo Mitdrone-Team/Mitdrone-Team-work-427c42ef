@@ -12,6 +12,10 @@
 export const HEALTH_PREFIX = '/health';
 
 export const backendRoutes = {
+  commission: {
+    admin: '/admin/commission',
+    listing: (id: string) => `/organizations/${id}/listing-commission`,
+  },
   auth: {
     registrationTerms: '/auth/registration-terms',
     register: '/auth/register',
@@ -37,6 +41,7 @@ export const backendRoutes = {
   },
   orgReview: {
     queue: '/admin/organizations',
+    detail: (id: string) => `/admin/organizations/${id}`,
     review: (id: string) => `/admin/organizations/${id}/review`,
     suspend: (id: string) => `/admin/organizations/${id}/suspend`,
   },

@@ -11,6 +11,7 @@ import {
   useCartQuote,
   useConfirmCheckout,
 } from '@mitdrone/sdk';
+import { generateIdempotencyKey } from '@mitdrone/types';
 import { Button, EmptyState, RadioGroup, RadioGroupItem, Skeleton, cn } from '@mitdrone/ui';
 import { formatCurrency } from '@mitdrone/utils';
 import { ShoppingCart } from 'lucide-react';
@@ -18,7 +19,7 @@ import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { AddressForm } from './address-form';
 import { MockCardForm } from './mock-card-form';
@@ -28,9 +29,11 @@ import type { AddressInput } from '@mitdrone/types';
 
 import { OrderSummary } from '@/components/cart/order-summary';
 import { env } from '@/lib/env';
-import { saveReferenceMapping } from '@/lib/paystack';
+import { redirectToPaystack } from '@/lib/paystack';
 import { useCartStore } from '@/stores/cart';
 import { useUiStore } from '@/stores/ui';
+
+
 
 const StripeCardForm = dynamic(() => import('./stripe-card-form'), {
   ssr: false,
@@ -45,8 +48,10 @@ export function CheckoutFlow() {
   const { user } = useAuth();
   const lines = useCartStore((s) => s.lines);
   const hydrated = useCartStore((s) => s.hydrated);
-  const coupon = useUiStore((s) => s.couponCode);
-  const addresses = useAddresses();
+  const mock = env.NEXT_PUBLIC_ENABLE_MOCKS === 'true';
+  const paystack = !mock && env.NEXT_PUBLIC_PAYSTACK_ENABLED === 'true';
+  const coupon = useUiStore((s) => (mock ? s.couponCode : ''));
+  const addresses = useAddresses({ enabled: mock });
   const addAddress = useAddAddress();
   const confirm = useConfirmCheckout();
   const [step, setStep] = useState<0 | 1>(0);
@@ -54,14 +59,20 @@ export function CheckoutFlow() {
   const [shipping, setShipping] = useState<AddressInput>();
   const [error, setError] = useState<{ message: string; stock: boolean }>();
 
+  const [submitting, setSubmitting] = useState(false);
+  const attempt = useRef<{ reservationId: string; key: string; orderId?: string } | undefined>(
+    undefined,
+  );
+  const inFlight = useRef(false);
+
   const items = lines.map((l) => ({
     productId: l.productId,
     ...(l.variantId ? { variantId: l.variantId } : {}),
     quantity: l.quantity,
   }));
   const quote = useCartQuote(
-    { items, ...(coupon ? { couponCode: coupon } : {}) },
-    { enabled: hydrated },
+    { items, live: !mock, ...(coupon ? { couponCode: coupon } : {}) },
+    { enabled: hydrated && (mock || (paystack && step === 1)) },
   );
 
   if (!hydrated) return <Skeleton className="h-96 w-full" />;
@@ -74,6 +85,25 @@ export function CheckoutFlow() {
         action={
           <Button asChild>
             <Link href="/products">Start shopping</Link>
+          </Button>
+        }
+      />
+    );
+  }
+
+  if (!mock && (!paystack || items.length !== 1 || items[0]?.variantId)) {
+    return (
+      <EmptyState
+        icon={ShoppingCart}
+        title={paystack ? 'Check out one offer at a time' : 'Online checkout is unavailable'}
+        description={
+          paystack
+            ? 'Keep one offer without variants in your cart to continue.'
+            : 'Please try again later.'
+        }
+        action={
+          <Button asChild>
+            <Link href="/cart">Review your cart</Link>
           </Button>
         }
       />
@@ -100,45 +130,61 @@ export function CheckoutFlow() {
     setStep(1);
   }
 
-  async function pay(method: PaymentMethodInput) {
-    if (!shipping) return;
+  async function pay(method?: PaymentMethodInput) {
+    if (!shipping || inFlight.current || (!mock && !paystack)) return;
+    inFlight.current = true;
+    setSubmitting(true);
     setError(undefined);
     try {
-      // The backend orders from the reservation(s) behind the cart quote —
-      // there is no payment-intent step. The quote total is in major units;
-      // the order API expects minor units (kobo) as a string.
+      // Use the exact backend total for live orders. Demo quotes use a legacy scale.
       const reservationIds = quote.data?.reservationIds ?? [];
       if (reservationIds.length === 0 || !quote.data) {
         throw new Error('Your cart quote is unavailable. Please review your cart and try again.');
       }
-      const order = await confirm.mutateAsync({
-        items,
-        shippingAddress: shipping,
-        paymentIntentId: reservationIds[0]!,
-        reservationId: reservationIds[0]!,
-        reservationIds,
-        expectedTotalMinor: String(Math.round(quote.data.total.amount * 100)),
-        paymentMethod: method,
-        ...(coupon ? { couponCode: coupon } : {}),
-      });
+      const reservationId = reservationIds[0]!;
+      if (attempt.current?.reservationId !== reservationId) {
+        attempt.current = { reservationId, key: generateIdempotencyKey() };
+      }
+      const current = attempt.current;
+      const orderId =
+        current.orderId ??
+        (
+          await confirm.mutateAsync({
+            items,
+            shippingAddress: shipping,
+            paymentIntentId: reservationId,
+            reservationId,
+            reservationIds,
+            expectedTotalMinor:
+              quote.data.expectedTotalMinor ?? String(Math.round(quote.data.total.amount * 100)),
+            expectedCheckoutTermsVersion: quote.data.expectedCheckoutTermsVersion,
+            currency: quote.data.currency,
+            idempotencyKey: current.key,
+            paymentMethod: method,
+            ...(coupon ? { couponCode: coupon } : {}),
+          })
+        ).id;
+      current.orderId = orderId;
+      if (paystack) {
+        // If initialization fails, the existing order is available for retry.
+        const payment = await api.backend.orders.initializePayment(orderId);
+        redirectToPaystack(payment, orderId);
+      }
       useCartStore.getState().clear();
       useUiStore.getState().setCouponCode('');
-      if (env.NEXT_PUBLIC_PAYSTACK_ENABLED === 'true') {
-        const payment = await api.backend.orders.initializePayment(order.id);
-        saveReferenceMapping(payment.reference, order.id);
-        window.location.assign(payment.authorizationUrl);
-        return;
-      }
-      router.replace(`/account/orders/${order.id}?placed=1`);
+      if (!paystack) router.replace(`/account/orders/${orderId}?placed=1`);
     } catch (e) {
       setError({
         message: getErrorMessage(e),
         stock: isApiError(e) && e.code === 'insufficient_stock',
       });
+    } finally {
+      inFlight.current = false;
+      setSubmitting(false);
     }
   }
 
-  const busy = confirm.isPending;
+  const busy = submitting || confirm.isPending;
 
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_400px]">
@@ -167,7 +213,7 @@ export function CheckoutFlow() {
             <h2 id="ship-h" className="text-xl font-semibold">
               Shipping address
             </h2>
-            {addresses.isPending ? (
+            {mock && addresses.isPending ? (
               <Skeleton className="h-24 w-full" />
             ) : (
               <RadioGroup value={selected} onValueChange={setChoice} aria-label="Choose an address">
@@ -206,7 +252,7 @@ export function CheckoutFlow() {
               <AddressForm
                 defaultName={user?.name ?? ''}
                 submitLabel="Continue to payment"
-                allowSave
+                allowSave={mock}
                 onSubmit={async (address, save) => {
                   if (save) await addAddress.mutateAsync(address).catch(() => undefined);
                   setShipping(address);
@@ -225,7 +271,12 @@ export function CheckoutFlow() {
               <h2 id="pay-h" className="text-xl font-semibold">
                 Payment
               </h2>
-              <Button variant="link" className="h-auto p-0" onClick={() => setStep(0)}>
+              <Button
+                variant="link"
+                className="h-auto p-0"
+                disabled={busy || Boolean(paystack && attempt.current)}
+                onClick={() => setStep(0)}
+              >
                 Change address
               </Button>
             </div>
@@ -248,7 +299,33 @@ export function CheckoutFlow() {
                 ) : null}
               </div>
             ) : null}
-            {useStripe ? (
+            {paystack ? (
+              <>
+                <Button
+                  size="lg"
+                  loading={busy}
+                  disabled={!quote.data || quote.isFetching}
+                  onClick={() => void pay()}
+                >
+                  Continue to Paystack
+                  {quote.data
+                    ? ` · ${formatCurrency(quote.data.total.amount, quote.data.currency)}`
+                    : ''}
+                </Button>
+                {attempt.current?.orderId && error ? (
+                  <Button asChild variant="link">
+                    <Link href={`/account/orders/${attempt.current.orderId}`}>
+                      View pending order
+                    </Link>
+                  </Button>
+                ) : null}
+                {quote.isError ? (
+                  <Button variant="outline" onClick={() => void quote.refetch()}>
+                    Refresh checkout quote
+                  </Button>
+                ) : null}
+              </>
+            ) : useStripe ? (
               <StripeCardForm
                 onSubmit={pay}
                 busy={busy}
@@ -285,7 +362,12 @@ export function CheckoutFlow() {
             </li>
           ))}
         </ul>
-        <OrderSummary quote={quote.data} isLoading={quote.isFetching} error={quote.error} />
+        <OrderSummary
+          quote={quote.data}
+          isLoading={quote.isFetching}
+          error={quote.error}
+          live={paystack}
+        />
         <Button asChild variant="link" className="w-full">
           <Link href="/cart">Edit cart</Link>
         </Button>

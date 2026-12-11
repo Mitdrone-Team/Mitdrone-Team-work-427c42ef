@@ -2,8 +2,8 @@ import { COUPONS } from '@mitdrone/data';
 import { z } from 'zod';
 
 import { getDb, nextId } from '../db';
-import { ApiError, created, notFound, readBody, requireUser, route } from '../http';
-import { isCustomer, sortNewest } from '../lib';
+import { ApiError, created, notFound, readBody, requireUser, requireVendor, route } from '../http';
+import { isCustomer, publicOrder, sortNewest } from '../lib';
 
 import type { Address, Money, Order, PaymentStatus } from '@mitdrone/types';
 
@@ -19,6 +19,10 @@ export const healthHandlers = [
 /* ------------------------------------------------------- organizations */
 
 export const organizationHandlers = [
+  route('get', '/organizations/:vendorId/listing-commission', (ctx) => {
+    requireVendor(ctx);
+    return { rateBasisPoints: Math.round(getDb().settings.defaultCommissionRate * 10000) };
+  }),
   route('get', '/organizations', ({ url }) => {
     const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
     const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 20));
@@ -41,11 +45,9 @@ export const organizationHandlers = [
       rating: o.rating,
       reviewCount: o.reviewCount,
       productCount: o.productCount,
-      commissionRate: o.commissionRate,
       ownerId: o.ownerId,
       shipping: o.shipping,
       returnPolicy: o.returnPolicy,
-      bank: o.bank,
       kycStatus: o.kycStatus,
       createdAt: o.createdAt,
       updatedAt: o.updatedAt,
@@ -79,11 +81,9 @@ export const organizationHandlers = [
       rating: org.rating,
       reviewCount: org.reviewCount,
       productCount: org.productCount,
-      commissionRate: org.commissionRate,
       ownerId: org.ownerId,
       shipping: org.shipping,
       returnPolicy: org.returnPolicy,
-      bank: org.bank,
       kycStatus: org.kycStatus,
       createdAt: org.createdAt,
       updatedAt: org.updatedAt,
@@ -628,9 +628,7 @@ function orderFromReservation(
   });
   const vendorIds = [...new Set(items.map((i) => i.vendorId))];
   const commission = items.reduce((sum, i) => {
-    const rate =
-      db.vendors.find((v) => v.id === i.vendorId)?.commissionRate ??
-      db.settings.defaultCommissionRate;
+    const rate = db.settings.defaultCommissionRate;
     return sum + Math.round(i.unitPrice.amount * i.quantity * rate);
   }, 0);
   const savedAddress = isCustomer(user)
@@ -718,7 +716,7 @@ export const orderHandlers = [
     const orders = sortNewest(getDb().orders.filter((o) => o.customerId === user.id));
     const start = (page - 1) * limit;
     return {
-      orders: orders.slice(start, start + limit),
+      orders: orders.slice(start, start + limit).map(publicOrder),
       meta: { page, limit, total: orders.length, totalPages: Math.ceil(orders.length / limit) },
     };
   }),
@@ -738,14 +736,14 @@ export const orderHandlers = [
         `Expected total ${reservation.totalMinor} does not match reservation total`,
       );
     }
-    return created(orderFromReservation(user, reservation));
+    return created(publicOrder(orderFromReservation(user, reservation)));
   }),
 
   route('get', '/orders/:id', ({ params, request }) => {
     const user = requireUser(request);
     const order = getDb().orders.find((o) => o.id === params.id && o.customerId === user.id);
     if (!order) throw notFound('Order');
-    return order;
+    return publicOrder(order);
   }),
 
   route('post', '/orders/:id/cancel', ({ params, request }) => {

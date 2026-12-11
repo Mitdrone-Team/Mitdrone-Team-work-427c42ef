@@ -79,6 +79,15 @@ function withHeaders(
  * Backend-native endpoints, grouped by domain.
  */
 export const backendEndpoints = (c: ApiClient) => ({
+  commission: {
+    get: () => c.request<{ rateBasisPoints: number }>('GET', backendRoutes.commission.admin),
+    update: (rateBasisPoints: number) =>
+      c.request<{ rateBasisPoints: number }>('PATCH', backendRoutes.commission.admin, {
+        body: { rateBasisPoints },
+      }),
+    listing: (id: string) =>
+      c.request<{ rateBasisPoints: number }>('GET', backendRoutes.commission.listing(id)),
+  },
   /* ------------------------------------------------------------- auth */
   // Auth paths match the frontend's existing routes exactly; the backend
   // spec documents the same endpoints. Request/response DTOs are typed
@@ -158,6 +167,21 @@ export const backendEndpoints = (c: ApiClient) => ({
 
   /* ---------------------------------------------------------- org review (staff) */
   orgReview: {
+    detail: (id: string) =>
+      c.request<{
+        id: string;
+        name: string;
+        status: 'PENDING' | 'VERIFIED' | 'REJECTED' | 'SUSPENDED' | 'MORE_INFORMATION_REQUIRED';
+        version: number;
+        businessEmail: string | null;
+        phone: string | null;
+        description: string | null;
+        reviewReason: string | null;
+        application: {
+          kind: 'VENDOR' | 'SERVICE_PROVIDER';
+          details: Record<string, string | string[] | null>;
+        } | null;
+      }>('GET', backendRoutes.orgReview.detail(id)),
     queue: (
       query: {
         page?: number;

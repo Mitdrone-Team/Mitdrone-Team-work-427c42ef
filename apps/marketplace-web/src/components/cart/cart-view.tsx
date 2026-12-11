@@ -8,10 +8,12 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { OrderSummary } from './order-summary';
+
+import { env } from '@/lib/env';
 import { useCartStore } from '@/stores/cart';
 import { useUiStore } from '@/stores/ui';
 
-import { OrderSummary } from './order-summary';
 
 export function CartView() {
   const lines = useCartStore((s) => s.lines);
@@ -19,6 +21,7 @@ export function CartView() {
   const { setQuantity, remove } = useCartStore.getState();
   const coupon = useUiStore((s) => s.couponCode);
   const setCoupon = useUiStore((s) => s.setCouponCode);
+  const mock = env.NEXT_PUBLIC_ENABLE_MOCKS === 'true';
   const [draft, setDraft] = useState(coupon);
   const quote = useCartQuote(
     {
@@ -29,7 +32,7 @@ export function CartView() {
       })),
       ...(coupon ? { couponCode: coupon } : {}),
     },
-    { enabled: hydrated },
+    { enabled: mock && hydrated },
   );
 
   if (!hydrated)
@@ -127,33 +130,41 @@ export function CartView() {
         aria-label="Order summary"
       >
         <h2 className="text-lg font-semibold">Order summary</h2>
-        <form
-          className="flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setCoupon(draft.trim().toUpperCase());
-            if (draft.trim()) toast.message('Checking coupon…');
-          }}
-        >
-          <Input
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder="Coupon code (try WELCOME10)"
-            aria-label="Coupon code"
-          />
-          <Button type="submit" variant="outline">
-            Apply
-          </Button>
-        </form>
-        {quote.isError && quote.error ? (
-          <p
-            role="alert"
-            className="border-destructive/30 bg-destructive/5 text-destructive rounded-lg border p-3 text-sm"
-          >
-            {getErrorMessage(quote.error)}
-          </p>
-        ) : null}
-        {quote.isError ? null : <OrderSummary quote={quote.data} isLoading={quote.isFetching} />}
+        {mock ? (
+          <>
+            <form
+              className="flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                setCoupon(draft.trim().toUpperCase());
+                if (draft.trim()) toast.message('Checking coupon…');
+              }}
+            >
+              <Input
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder="Coupon code (try WELCOME10)"
+                aria-label="Coupon code"
+              />
+              <Button type="submit" variant="outline">
+                Apply
+              </Button>
+            </form>
+            {quote.isError && quote.error ? (
+              <p
+                role="alert"
+                className="border-destructive/30 bg-destructive/5 text-destructive rounded-lg border p-3 text-sm"
+              >
+                {getErrorMessage(quote.error)}
+              </p>
+            ) : null}
+            {quote.isError ? null : (
+              <OrderSummary quote={quote.data} isLoading={quote.isFetching} />
+            )}
+          </>
+        ) : (
+          <p className="text-muted-foreground text-sm">Final totals are available at checkout.</p>
+        )}
         <Button asChild size="lg" className="w-full" disabled={quote.isError}>
           <Link href="/checkout">Proceed to checkout</Link>
         </Button>

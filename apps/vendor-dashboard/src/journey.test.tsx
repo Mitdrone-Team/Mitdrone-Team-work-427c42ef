@@ -13,10 +13,11 @@ describe('vendor registration boundary', () => {
 
     await controller.register({
       email: 'tola@example.com',
+      profile: 'vendor',
       acceptedTerms: true,
       termsVersion: 'v1',
       fullName: 'Tola Bakare',
-      phone: '08031234567',
+      phone: '+2348031234567',
       password: 'Password12345678!',
       confirmPassword: 'Password12345678!',
     });

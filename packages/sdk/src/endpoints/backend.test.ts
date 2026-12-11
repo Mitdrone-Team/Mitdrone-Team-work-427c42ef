@@ -430,8 +430,7 @@ describe('backend endpoints - reservations', () => {
     expect(lastInit?.method).toBe('POST');
     expect(lastUrl).toBe(`${BASE}/reservations`);
     const headers = new Headers(lastInit?.headers);
-    expect(headers.get('Idempotency-Key')).toContain(key);
-    expect(headers.get('idempotency-key')).toContain(key);
+    expect(headers.get('Idempotency-Key')).toBe(key);
     const body = JSON.parse(String(lastInit?.body));
     expect(body.quantity).toBe(2);
   });
@@ -491,7 +490,7 @@ describe('backend endpoints - orders', () => {
     expect(lastInit?.method).toBe('POST');
     expect(lastUrl).toBe(`${BASE}/orders`);
     const headers = new Headers(lastInit?.headers);
-    expect(headers.get('Idempotency-Key')).toContain(key);
+    expect(headers.get('Idempotency-Key')).toBe(key);
     const body = JSON.parse(String(lastInit?.body));
     expect(body.expectedTotalMinor).toBe('15000000');
     expect(body.currency).toBe('NGN');

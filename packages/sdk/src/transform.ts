@@ -1,4 +1,12 @@
-import { type Product, type Vendor, type Order, type Money, type Paginated } from '@mitdrone/types';
+import {
+  type Product,
+  type Vendor,
+  type PublicVendor,
+  type Order,
+  type Money,
+  type Paginated,
+  type ConfirmCheckoutRequest,
+} from '@mitdrone/types';
 
 /**
  * Transform backend Offer to frontend Product view model.
@@ -8,16 +16,17 @@ export function transformOfferToProduct(offer: Record<string, unknown>): Product
   const mode = offer.mode as 'SALE' | 'RENTAL';
   const listingType = mode === 'SALE' ? 'sale' : 'rent';
   const amountMinor = offer.amountMinor as string | null | undefined;
+  const product = offer.product as { name?: string; slug?: string } | undefined;
   const currency = (offer.currency as string) ?? 'NGN';
   const price: Money = {
-    amount: amountMinor ? Number(amountMinor) / 100 : 0,
+    amount: amountMinor ? Number(amountMinor) / (product ? 1 : 100) : 0,
     currency: currency as Money['currency'],
   };
 
   return {
     id: offer.id as string,
     slug: (offer.slug ?? offer.id) as string,
-    title: offer.title as string,
+    title: (offer.title ?? product?.name ?? 'Marketplace item') as string,
     description: (offer.description ?? '') as string,
     shortDescription: (offer.shortDescription ?? '') as string,
     kind: (offer.kind as Product['kind']) ?? 'drone',
@@ -75,7 +84,7 @@ function mapOfferStatusToProductStatus(status: string): Product['status'] {
 /**
  * Transform backend Organization to frontend Vendor view model.
  */
-export function transformOrganizationToVendor(org: Record<string, unknown>): Vendor {
+export function transformOrganizationToVendor(org: Record<string, unknown>): PublicVendor {
   return {
     id: org.id as string,
     slug: org.slug as string,
@@ -95,11 +104,9 @@ export function transformOrganizationToVendor(org: Record<string, unknown>): Ven
     rating: (org.rating as number) ?? 0,
     reviewCount: (org.reviewCount as number) ?? 0,
     productCount: (org.productCount as number) ?? 0,
-    commissionRate: (org.commissionRate as number) ?? 0,
     ownerId: org.ownerId as string,
     shipping: org.shipping as Vendor['shipping'],
     returnPolicy: org.returnPolicy as string,
-    bank: org.bank as Vendor['bank'],
     kycStatus: org.kycStatus as Vendor['kycStatus'],
     createdAt: org.createdAt as string,
     updatedAt: org.updatedAt as string,
@@ -157,26 +164,48 @@ export function transformOrganizationToVendorSummary(org: Record<string, unknown
 /**
  * Transform backend Order to frontend Order view model.
  */
-export function transformBackendOrderToOrder(backendOrder: Record<string, unknown>): Order {
-  const items = (backendOrder.items as Order['items']) ?? [];
+export function transformBackendOrderToOrder(
+  backendOrder: Record<string, unknown>,
+): Omit<Order, 'commission'> {
+  const currency = (backendOrder.currency ?? 'NGN') as Money['currency'];
+  const money = (minor: unknown): Money => ({ amount: Number(minor ?? 0), currency });
+  const snapshot = backendOrder.acceptedTerms as Record<string, unknown> | undefined;
+  const quantity = Number(snapshot?.quantity ?? 0);
+  const items =
+    (backendOrder.items as Order['items']) ??
+    (snapshot
+      ? [
+          {
+            id: String(backendOrder.offerId),
+            productId: String(backendOrder.offerId),
+            vendorId: '',
+            title: String(snapshot.productName ?? 'Marketplace item'),
+            sku: '',
+            quantity,
+            unitPrice: money(snapshot.unitAmountMinor),
+            total: money(backendOrder.subtotalMinor),
+          },
+        ]
+      : []);
+  const status = String(backendOrder.status).toLowerCase();
+
   const vendorIds = [...new Set(items.map((i) => i.vendorId))];
 
   return {
     id: backendOrder.id as string,
-    number: backendOrder.number as string,
+    number: (backendOrder.number ?? backendOrder.id) as string,
     customerId: backendOrder.customerId as string,
     customerName: backendOrder.customerName as string,
     customerEmail: backendOrder.customerEmail as string,
     vendorIds,
     items,
-    status: backendOrder.status as Order['status'],
+    status: (status === 'pending_payment' ? 'pending' : status) as Order['status'],
     shippingAddress: backendOrder.shippingAddress as Order['shippingAddress'],
-    subtotal: backendOrder.subtotal as Order['subtotal'],
-    shipping: backendOrder.shipping as Order['shipping'],
-    tax: backendOrder.tax as Order['tax'],
-    discount: backendOrder.discount as Order['discount'],
-    total: backendOrder.total as Order['total'],
-    commission: backendOrder.commission as Order['commission'],
+    subtotal: (backendOrder.subtotal as Money | undefined) ?? money(backendOrder.subtotalMinor),
+    shipping: (backendOrder.shipping as Money | undefined) ?? money(backendOrder.deliveryFeeMinor),
+    tax: (backendOrder.tax as Money | undefined) ?? money(backendOrder.taxMinor),
+    discount: (backendOrder.discount as Money | undefined) ?? money(backendOrder.discountMinor),
+    total: (backendOrder.total as Money | undefined) ?? money(backendOrder.totalMinor),
     paymentId: backendOrder.paymentId as string,
     trackingNumber: backendOrder.trackingNumber as string | undefined,
     carrier: backendOrder.carrier as string | undefined,
@@ -190,16 +219,24 @@ export function transformBackendOrderToOrder(backendOrder: Record<string, unknow
  * Transform backend Reservation to frontend Cart/Quote.
  * Backend uses reservations; frontend uses cart + quote.
  */
-export function transformReservationToCartQuote(reservation: Record<string, unknown>) {
+export function transformReservationToCartQuote(
+  reservation: Record<string, unknown>,
+  minorUnitDivisor = 100,
+) {
+  const currency = (reservation.currency ?? 'NGN') as Money['currency'];
   return {
     id: reservation.id as string,
     items: (reservation.items as CartQuoteItem[]) ?? [],
-    subtotal: { amount: Number(reservation.subtotalMinor ?? 0) / 100, currency: 'NGN' as const },
-    shipping: { amount: Number(reservation.shippingMinor ?? 0) / 100, currency: 'NGN' as const },
-    tax: { amount: Number(reservation.taxMinor ?? 0) / 100, currency: 'NGN' as const },
-    discount: { amount: Number(reservation.discountMinor ?? 0) / 100, currency: 'NGN' as const },
-    total: { amount: Number(reservation.totalMinor ?? 0) / 100, currency: 'NGN' as const },
-    currency: 'NGN' as const,
+    subtotal: { amount: Number(reservation.subtotalMinor ?? 0) / minorUnitDivisor, currency },
+    shipping: {
+      amount:
+        Number(reservation.shippingMinor ?? reservation.deliveryFeeMinor ?? 0) / minorUnitDivisor,
+      currency,
+    },
+    tax: { amount: Number(reservation.taxMinor ?? 0) / minorUnitDivisor, currency },
+    discount: { amount: Number(reservation.discountMinor ?? 0) / minorUnitDivisor, currency },
+    total: { amount: Number(reservation.totalMinor ?? 0) / minorUnitDivisor, currency },
+    currency,
     couponCode: reservation.couponCode as string | undefined,
   };
 }
@@ -448,10 +485,13 @@ export function transformConfirmCheckoutToCreateOrder(confirm: {
   reservationId: string;
   expectedTotalMinor: string;
   currency: string;
+  expectedCheckoutTermsVersion?: number;
+  shippingAddress?: ConfirmCheckoutRequest['shippingAddress'];
 }) {
   return {
     reservationId: confirm.reservationId,
-    expectedCheckoutTermsVersion: 1,
+    shippingAddress: confirm.shippingAddress,
+    expectedCheckoutTermsVersion: confirm.expectedCheckoutTermsVersion ?? 1,
     expectedTotalMinor: confirm.expectedTotalMinor,
     currency: confirm.currency,
   };

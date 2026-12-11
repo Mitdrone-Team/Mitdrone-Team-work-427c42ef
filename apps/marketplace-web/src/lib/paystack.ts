@@ -44,3 +44,20 @@ export function lookupOrderId(reference: string | null | undefined): string | nu
   const orderId = readMap()[reference];
   return typeof orderId === 'string' && orderId ? orderId : null;
 }
+
+export function redirectToPaystack(
+  payment: { reference: string; authorizationUrl: string },
+  orderId: string,
+) {
+  const url = new URL(payment.authorizationUrl);
+  if (
+    url.origin !== 'https://checkout.paystack.com' ||
+    url.username ||
+    url.password ||
+    !payment.reference
+  ) {
+    throw new Error('Paystack returned an invalid checkout session.');
+  }
+  saveReferenceMapping(payment.reference, orderId);
+  window.location.assign(url.href);
+}

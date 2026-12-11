@@ -2,9 +2,10 @@ import { Badge } from '@mitdrone/ui';
 import { BadgeCheck, Globe, MapPin } from 'lucide-react';
 import Link from 'next/link';
 
+import type { Manufacturer, PublicVendor } from '@mitdrone/types';
+
 import { RatingStars } from '@/components/product/rating-stars';
 
-import type { Manufacturer, Vendor } from '@mitdrone/types';
 
 export const VENDOR_TYPE_LABELS: Record<string, string> = {
   dealer: 'Dealer',
@@ -14,7 +15,7 @@ export const VENDOR_TYPE_LABELS: Record<string, string> = {
   renter: 'Rental company',
 };
 
-export function VendorCard({ vendor }: { vendor: Vendor }) {
+export function VendorCard({ vendor }: { vendor: PublicVendor }) {
   return (
     <Link
       href={`/vendors/${vendor.slug}`}

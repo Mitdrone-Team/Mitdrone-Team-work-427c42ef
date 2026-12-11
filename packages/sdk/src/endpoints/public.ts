@@ -71,6 +71,11 @@ async function fetchAllPages(
   const all: Record<string, unknown>[] = [];
   for (let page = 1; page <= 50; page++) {
     const response = await fetchPage(page);
+    if (Array.isArray(response)) {
+      all.push(...response);
+      if (response.length < limit) break;
+      continue;
+    }
     const paginated = transformBackendPagination<Record<string, unknown>>(
       response as Record<string, unknown>,
       limit,
@@ -273,7 +278,23 @@ export const publicEndpoints = (c: ApiClient) => {
             be.catalog.offers({ mode, page: p, limit: 100 }, options),
           );
           const offer = offers.find((o) => o.id === idOrSlug || o.slug === idOrSlug);
-          if (offer) return transformOfferToProduct(offer);
+          if (offer) {
+            const product = transformOfferToProduct(offer);
+            if (mode === 'SALE' && !offer.inventory) {
+              const availability = (await be.catalog.availability(
+                product.id,
+                undefined,
+                options,
+              )) as {
+                canHold: boolean;
+                availableQuantity: number;
+              };
+              product.inventory.quantity = availability.canHold
+                ? availability.availableQuantity
+                : 0;
+            }
+            return product;
+          }
         }
         throw notFoundError('Product');
       },
@@ -380,6 +401,56 @@ export const publicEndpoints = (c: ApiClient) => {
         // (Order creation from a reservation remains single-reservation —
         // see confirm() below.)
         const idempotencyKey = options?.headers?.['Idempotency-Key'] as string | undefined;
+        if (body.live) {
+          const item = body.items[0];
+          if (!item || body.items.length !== 1 || item.variantId || body.couponCode) {
+            throw new ApiClientError({
+              status: 422,
+              code: 'unsupported_cart',
+              message:
+                'Check out one offer at a time. Variants and coupons are unavailable for online payments.',
+            });
+          }
+          const availability = (await be.catalog.availability(item.productId)) as {
+            offerVersion: number;
+            availableQuantity: number;
+            canHold: boolean;
+          };
+          if (!availability.canHold || availability.availableQuantity < item.quantity) {
+            throw new ApiClientError({
+              status: 409,
+              code: 'insufficient_stock',
+              message: 'This quantity is no longer available.',
+            });
+          }
+          const { id } = (await be.reservations.create(
+            {
+              offerId: item.productId,
+              quantity: item.quantity,
+              expectedOfferVersion: availability.offerVersion,
+            },
+            idempotencyKey,
+          )) as { id: string };
+          try {
+            const quote = (await be.reservations.checkoutQuote(id)) as Record<string, unknown>;
+            if (
+              typeof quote.totalMinor !== 'string' ||
+              typeof quote.checkoutTermsVersion !== 'number' ||
+              typeof quote.currency !== 'string'
+            ) {
+              throw new Error('Could not read the current checkout quote.');
+            }
+            return {
+              ...transformReservationToCartQuote({ ...quote, id }, 1),
+              reservationIds: [id],
+              expectedTotalMinor: quote.totalMinor,
+              expectedCheckoutTermsVersion: quote.checkoutTermsVersion,
+            };
+          } catch (error) {
+            await be.reservations.release(id).catch(() => undefined);
+            throw error;
+          }
+        }
         const reservations: Record<string, unknown>[] = [];
         for (const [index, item] of body.items.entries()) {
           const holdDto = transformCartQuoteToCreateHold({
@@ -409,6 +480,8 @@ export const publicEndpoints = (c: ApiClient) => {
             totalMinor: sumMinor('totalMinor'),
           }),
           reservationIds: reservations.map((r) => r.id as string),
+          expectedTotalMinor: undefined,
+          expectedCheckoutTermsVersion: undefined,
         };
       },
       createPaymentIntent: (body: CreatePaymentIntentRequest, options?: RequestOptions) =>
@@ -459,11 +532,13 @@ export const publicEndpoints = (c: ApiClient) => {
           const orderDto = transformConfirmCheckoutToCreateOrder({
             reservationId: id,
             expectedTotalMinor,
-            currency: 'NGN',
+            currency: body.currency ?? 'NGN',
+            expectedCheckoutTermsVersion: body.expectedCheckoutTermsVersion,
+            shippingAddress: body.shippingAddress,
           });
           const backendOrder = await be.orders.create(
             orderDto,
-            index === 0 ? idempotencyKey : undefined,
+            index === 0 ? (body.idempotencyKey ?? idempotencyKey) : undefined,
           );
           firstOrder ??= backendOrder as Record<string, unknown>;
         }
@@ -501,7 +576,9 @@ export const publicEndpoints = (c: ApiClient) => {
         }
         const response = await be.orders.list({ page, limit }, options);
         const paginated = transformBackendPagination<Record<string, unknown>>(
-          response as Record<string, unknown>,
+          Array.isArray(response)
+            ? { data: response, pagination: { page, limit, hasMore: response.length === limit } }
+            : (response as Record<string, unknown>),
           limit,
         );
         return { data: paginated.data.map(transformBackendOrderToOrder), meta: paginated.meta };

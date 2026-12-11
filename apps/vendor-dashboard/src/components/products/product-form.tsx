@@ -49,6 +49,7 @@ import { useEffect, useState } from 'react';
 import { useForm, type Resolver } from 'react-hook-form';
 
 import { CategoryField, NumberField, TagsField } from './form-parts';
+import { ListingCommission } from './listing-commission';
 
 import type { z } from 'zod';
 
@@ -399,6 +400,7 @@ function Editor({ product }: { product?: Product }) {
           }
         />
         <RootError message={form.formState.errors.root?.message} />
+        {product ? null : <ListingCommission organizationId={v} />}
         {notApproved ? (
           <p className="text-sm">
             <Link href="/onboarding" className="text-primary font-medium hover:underline">

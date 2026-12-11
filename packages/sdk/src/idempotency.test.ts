@@ -67,11 +67,10 @@ describe('idempotency key store', () => {
 });
 
 describe('idempotency headers', () => {
-  it('returns both header variants', () => {
+  it('sends one canonical header', () => {
     const key = '550e8400-e29b-41d4-a716-446655440000';
     const headers = idempotencyHeaders(key);
-    expect(headers['Idempotency-Key']).toBe(key);
-    expect(headers['idempotency-key']).toBe(key);
+    expect(headers).toEqual({ 'Idempotency-Key': key });
   });
 
   it('returns an empty object when no key is supplied', () => {
@@ -82,28 +81,23 @@ describe('idempotency headers', () => {
 
 describe('assertIdempotencyHeaderPresent', () => {
   it('passes when the canonical header is present', () => {
-    expect(() =>
-      assertIdempotencyHeaderPresent({ 'Idempotency-Key': 'abc' }, 'abc'),
-    ).not.toThrow();
+    expect(() => assertIdempotencyHeaderPresent({ 'Idempotency-Key': 'abc' }, 'abc')).not.toThrow();
   });
 
   it('passes when the lowercase variant is present', () => {
-    expect(() =>
-      assertIdempotencyHeaderPresent({ 'idempotency-key': 'abc' }, 'abc'),
-    ).not.toThrow();
+    expect(() => assertIdempotencyHeaderPresent({ 'idempotency-key': 'abc' }, 'abc')).not.toThrow();
   });
 
   it('passes when both variants are present', () => {
     expect(() =>
-      assertIdempotencyHeaderPresent(
-        { 'Idempotency-Key': 'abc', 'idempotency-key': 'abc' },
-        'abc',
-      ),
+      assertIdempotencyHeaderPresent({ 'Idempotency-Key': 'abc', 'idempotency-key': 'abc' }, 'abc'),
     ).not.toThrow();
   });
 
   it('throws when no idempotency header is present but a key exists', () => {
-    expect(() => assertIdempotencyHeaderPresent({}, 'abc')).toThrow(/Idempotency-Key header missing/);
+    expect(() => assertIdempotencyHeaderPresent({}, 'abc')).toThrow(
+      /Idempotency-Key header missing/,
+    );
   });
 
   it('passes when no key is supplied', () => {

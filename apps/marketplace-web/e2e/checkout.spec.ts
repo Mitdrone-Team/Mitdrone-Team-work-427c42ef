@@ -1,9 +1,10 @@
+import { createSeed } from '@mitdrone/data';
 import { expect, test } from '@playwright/test';
 
 test('customer checks out with the mock payment form', async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('Email').fill('ibrahim@mitdrone.test');
-  await page.getByLabel('Password').fill('Password123!');
+  await page.getByLabel('Password', { exact: true }).fill('Password123!');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/account$/);
 
@@ -31,4 +32,19 @@ test('customer checks out with the mock payment form', async ({ page }) => {
       })
       .toBeLessThanOrEqual(width);
   }
+
+  // The mock worker can reset after a full navigation, so verify a seeded payment.
+  const seed = createSeed();
+  const buyer = seed.users.find((customer) => customer.email === 'ibrahim@mitdrone.test');
+  const order = seed.orders.find(
+    (candidate) => candidate.customerId === buyer?.id && candidate.status === 'completed',
+  );
+  const payment = seed.payments.find((candidate) => candidate.orderId === order?.id);
+  expect(payment?.providerReference).toBeTruthy();
+  await page.goto(`/payment/complete?orderId=${order!.id}&reference=${payment!.providerReference}`);
+  await expect(page.getByRole('heading', { name: 'Payment confirmed' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'View your order' })).toHaveAttribute(
+    'href',
+    `/account/orders/${order!.id}`,
+  );
 });

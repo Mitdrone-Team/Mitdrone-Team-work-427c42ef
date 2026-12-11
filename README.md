@@ -59,8 +59,25 @@ Mock routing depends on the app runtime. Marketplace browser requests use the MS
 
 The default `pk_test_mitdrone_mock` value selects the local mock card form. A real Stripe test publishable key selects Stripe Elements, which contacts Stripe to create a PaymentMethod; order confirmation remains mocked until the API is replaced. No live charge is made by this frontend demo.
 
+For a live single-offer sale, set `NEXT_PUBLIC_ENABLE_MOCKS=false` and
+`NEXT_PUBLIC_PAYSTACK_ENABLED=true`. Use a marketplace and API deployment that
+can share the backend's cookie-based session, such as HTTPS subdomains of the
+same site. Configure the backend's `PAYSTACK_CALLBACK_URL` to the marketplace
+`/payment/complete` URL. The backend quotes the price and starts hosted
+checkout; the marketplace verifies the result with the backend. Orders awaiting
+payment can be resumed from order history. Coupons, variants, and multi-offer
+payments remain demo-only.
+
 Mock authentication is not a security boundary. The backend must issue and verify production
 sessions using the documented HTTP-only cookie; no session credentials belong in Web Storage.
+
+## Platform commission
+
+Administrators can change the system rate under Platform settings. The backend
+migration starts the rate at 8%. New orders record the rate in effect at creation
+and calculate the fee on the item subtotal, excluding tax, delivery and deposits.
+The buyer's total is unchanged. Vendor listing forms show the current rate.
+Paystack still collects the full order total, with no automatic split payout.
 
 ## API contract
 

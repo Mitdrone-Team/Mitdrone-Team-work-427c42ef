@@ -212,7 +212,6 @@ export function PayoutsView() {
           icon={PiggyBank}
           value={balance.data ? formatMoney(balance.data.lifetimeEarnings) : '–'}
           loading={balance.isPending}
-          hint="After commission"
         />
       </section>
       <Tabs defaultValue="payouts">

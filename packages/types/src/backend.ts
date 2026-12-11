@@ -12,6 +12,8 @@
 
 import { z } from 'zod';
 
+import { addressSchema } from './api';
+
 /* ========================================================================
    Enums and literal unions from the backend spec
    ======================================================================== */
@@ -76,6 +78,7 @@ export interface BackendPaginatedResponse<T> {
    ======================================================================== */
 
 export const RegisterDtoSchema = z.object({
+  profile: z.enum(['buyer', 'vendor', 'service_provider']).optional(),
   email: z.string().email().max(254),
   acceptedTerms: z.boolean().refine((v) => v === true, {
     message: 'Accepted terms must be true',
@@ -391,6 +394,7 @@ export const CheckoutTermsDtoSchema = z.object({
 export type CheckoutTermsDto = z.infer<typeof CheckoutTermsDtoSchema>;
 
 export const CreateOrderDtoSchema = z.object({
+  shippingAddress: addressSchema.optional(),
   reservationId: z.string().uuid(),
   expectedCheckoutTermsVersion: z.number(),
   expectedTotalMinor: z.string(),

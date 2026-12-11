@@ -12,6 +12,7 @@ import type { CurrencyCode } from '@mitdrone/types';
 
 import { lookupOrderId } from '@/lib/paystack';
 
+
 type Phase =
   'checking' | 'mapping-missing' | 'signin-required' | 'succeeded' | 'pending' | 'review' | 'error';
 
@@ -74,7 +75,8 @@ function formatAmount(payment: NormalizedPayment): string | undefined {
 
 export function PaymentComplete() {
   const params = useSearchParams();
-  const reference = params.get('reference');
+  const reference = params.get('reference') || params.get('trxref');
+  const orderId = params.get('orderId') || lookupOrderId(reference);
   const { restore } = useAuth();
 
   const [phase, setPhase] = useState<Phase>('checking');
@@ -83,61 +85,61 @@ export function PaymentComplete() {
   const running = useRef(false);
   const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  const runCheck = useCallback(
-    async (ref: string | null) => {
-      if (running.current) return;
-      running.current = true;
-      setPhase('checking');
-      setError(undefined);
-      try {
-        const orderId = lookupOrderId(ref);
-        if (!orderId) {
+  const runCheck = useCallback(async () => {
+    if (running.current) return;
+    running.current = true;
+    setPhase('checking');
+    setError(undefined);
+    try {
+      if (!orderId) {
+        setPhase('mapping-missing');
+        return;
+      }
+      // Restore the cookie-backed session and obtain the CSRF token.
+      await restore();
+      if (reference) {
+        const stored = await api.backend.orders.getPayment(orderId);
+        if (stored.reference !== reference) {
           setPhase('mapping-missing');
           return;
         }
-        // Restore the cookie-backed session and obtain the CSRF token.
-        await restore();
-        const result = await api.backend.orders.verifyPayment(orderId);
-        const normalized = normalizePayment(result, orderId);
-        setPayment(normalized);
-        if (normalized.status === 'SUCCEEDED') setPhase('succeeded');
-        else if (normalized.status === 'REVIEW_REQUIRED') setPhase('review');
-        else setPhase('pending');
-      } catch (e) {
-        const status = isApiError(e) ? e.status : 0;
-        if (status === 401) {
-          setPhase('signin-required');
-          return;
-        }
-        const message = isApiError(e)
-          ? e.message
-          : 'Unable to verify payment. Check your connection and try again.';
-        const retryable = TRANSIENT.has(status);
-        setError({ status, message, retryable });
-        setPhase('error');
-        if (retryable) {
-          retryTimer.current = setTimeout(() => void runCheck(ref), 5000);
-        }
-      } finally {
-        running.current = false;
       }
-    },
-    [restore],
-  );
+      const result = await api.backend.orders.verifyPayment(orderId);
+      const normalized = normalizePayment(result, orderId);
+      setPayment(normalized);
+      if (normalized.status === 'SUCCEEDED') setPhase('succeeded');
+      else if (normalized.status === 'REVIEW_REQUIRED') setPhase('review');
+      else setPhase('pending');
+    } catch (e) {
+      const status = isApiError(e) ? e.status : 0;
+      if (status === 401) {
+        setPhase('signin-required');
+        return;
+      }
+      const message = isApiError(e)
+        ? e.message
+        : 'Unable to verify payment. Check your connection and try again.';
+      const retryable = TRANSIENT.has(status);
+      setError({ status, message, retryable });
+      setPhase('error');
+      if (retryable) {
+        retryTimer.current = setTimeout(() => void runCheck(), 5000);
+      }
+    } finally {
+      running.current = false;
+    }
+  }, [restore, orderId, reference]);
 
   useEffect(() => {
-    void runCheck(reference);
+    void runCheck();
     return () => {
       if (retryTimer.current) clearTimeout(retryTimer.current);
     };
     // reference is stable for the lifetime of the page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reference]);
+  }, [orderId, reference]);
 
-  const orderId = lookupOrderId(reference);
-  const signInHref = `/login?next=${encodeURIComponent(
-    `/payment/complete${reference ? `?reference=${encodeURIComponent(reference)}` : ''}`,
-  )}`;
+  const signInHref = `/login?next=${encodeURIComponent(`/payment/complete?${params.toString()}`)}`;
 
   return (
     <main
@@ -160,8 +162,8 @@ export function PaymentComplete() {
               We couldn&apos;t match this payment
             </h1>
             <p className="text-muted-foreground text-sm">
-              The reference in this link isn&apos;t associated with an order in this browser. You
-              can find the order in your history and check its payment there.
+              The reference in this link couldn&apos;t be matched to an order. You can find the
+              order in your history and check its payment there.
             </p>
             <Button asChild className="w-full">
               <Link href="/account/orders">Go to order history</Link>
@@ -201,7 +203,7 @@ export function PaymentComplete() {
               We haven&apos;t confirmed this payment yet. It may still be processing, or the
               checkout may have been abandoned.
             </p>
-            <Button variant="outline" className="w-full" onClick={() => void runCheck(reference)}>
+            <Button variant="outline" className="w-full" onClick={() => void runCheck()}>
               Check again
             </Button>
             {orderId ? (
@@ -244,7 +246,7 @@ export function PaymentComplete() {
               </Button>
             ) : null}
             {error.retryable || error.status === 409 ? (
-              <Button variant="outline" className="w-full" onClick={() => void runCheck(reference)}>
+              <Button variant="outline" className="w-full" onClick={() => void runCheck()}>
                 Check again
               </Button>
             ) : null}

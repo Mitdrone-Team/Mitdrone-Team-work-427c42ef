@@ -9,10 +9,12 @@ export function OrderSummary({
   quote,
   isLoading,
   error,
+  live = false,
 }: {
   quote: Cart | undefined;
   isLoading: boolean;
   error?: unknown;
+  live?: boolean;
 }) {
   if (error)
     return (
@@ -34,7 +36,7 @@ export function OrderSummary({
   const rows: [string, string, boolean?][] = [
     ['Subtotal', formatMoney(quote.subtotal)],
     ['Shipping', quote.shipping.amount === 0 ? 'Free' : formatMoney(quote.shipping)],
-    ['VAT (7.5%)', formatMoney(quote.tax)],
+    [live ? 'Tax' : 'VAT (7.5%)', formatMoney(quote.tax)],
     ...(quote.discount.amount > 0
       ? ([
           [

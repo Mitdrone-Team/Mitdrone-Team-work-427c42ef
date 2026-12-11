@@ -57,16 +57,66 @@ function extractCsrfToken(payload: unknown): string | null {
   return candidate || null;
 }
 
-function sessionUser(payload: unknown): User {
+function sessionUser(payload: unknown, allowedRoles?: readonly Role[]): User {
   const candidate = isRecord(payload) && 'user' in payload ? payload.user : payload;
-  if (!isUser(candidate)) {
-    throw new ApiClientError({
-      status: 502,
-      code: 'invalid_session_response',
-      message: 'The backend session response does not contain a supported user record.',
-    });
+  if (isUser(candidate)) return candidate;
+  if (
+    isRecord(candidate) &&
+    typeof candidate.id === 'string' &&
+    typeof candidate.email === 'string' &&
+    typeof candidate.displayName === 'string' &&
+    typeof candidate.emailVerifiedAt === 'string' &&
+    (candidate.platformRole === 'CUSTOMER' ||
+      candidate.platformRole === 'REVIEWER' ||
+      candidate.platformRole === 'ADMIN')
+  ) {
+    let role: Role =
+      candidate.platformRole === 'ADMIN'
+        ? 'admin'
+        : candidate.platformRole === 'REVIEWER'
+          ? 'support'
+          : 'customer';
+    let vendorId: string | undefined;
+    if (
+      role === 'customer' &&
+      allowedRoles?.some((r) => r === 'vendor_owner' || r === 'vendor_staff')
+    ) {
+      const memberships: unknown[] =
+        isRecord(payload) && Array.isArray(payload.memberships) ? payload.memberships : [];
+      for (const membership of memberships) {
+        if (
+          !isRecord(membership) ||
+          !isRecord(membership.organization) ||
+          typeof membership.organization.id !== 'string'
+        )
+          continue;
+        const membershipRole = membership.role === 'OWNER' ? 'vendor_owner' : 'vendor_staff';
+        if (!allowedRoles.includes(membershipRole)) continue;
+        role = membershipRole;
+        vendorId = membership.organization.id;
+        break;
+      }
+    }
+    return {
+      id: candidate.id,
+      email: candidate.email,
+      name: candidate.displayName,
+      role,
+      vendorId,
+      phone: typeof candidate.phone === 'string' ? candidate.phone : undefined,
+      status: 'active',
+      emailVerified: true,
+      createdAt:
+        typeof candidate.createdAt === 'string' ? candidate.createdAt : candidate.emailVerifiedAt,
+      updatedAt:
+        typeof candidate.updatedAt === 'string' ? candidate.updatedAt : candidate.emailVerifiedAt,
+    };
   }
-  return candidate;
+  throw new ApiClientError({
+    status: 502,
+    code: 'invalid_session_response',
+    message: 'The backend session response does not contain a supported user record.',
+  });
 }
 
 /** Cookie-backed session manager. The HTTP-only session cookie is never read by JavaScript. */
@@ -214,7 +264,7 @@ export class AuthController {
           configureApiClient({ getCsrfToken: () => this.csrfToken });
         }
       }
-      const user = sessionUser(response);
+      const user = sessionUser(response, this.allowedRoles);
       this.assertAllowed(user);
       this.setState({ status: 'authenticated', user, isRestoring: false });
       return user;

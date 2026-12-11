@@ -3,6 +3,7 @@ import { resetDb, setMockConfig } from '@mitdrone/mocks';
 import { server } from '@mitdrone/mocks/node';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useBackendUploadFile } from './hooks/backend';
@@ -87,7 +88,7 @@ describe('client', () => {
       .register({
         email: 'ibrahim@mitdrone.test',
         fullName: 'Ibrahim Musa',
-        phone: '08031234567',
+        phone: '+2348031234567',
         acceptedTerms: true,
         termsVersion: 'v1',
         password: 'Password12345678!',
@@ -279,6 +280,11 @@ describe('checkout quote -> confirm (reservation based)', () => {
 
     const fetched = await api.me.order(order.id);
     expect(fetched.id).toBe(order.id);
+    expect(fetched).not.toHaveProperty('commission');
+    expect(order).not.toHaveProperty('commission');
+    const vendors = await api.catalog.vendors({ pageSize: 1 });
+    expect(vendors.data).toHaveLength(1);
+    expect(vendors.data[0]).not.toHaveProperty('commissionRate');
 
     const mine = await api.me.orders();
     expect(mine.data.some((o) => o.id === order.id)).toBe(true);
@@ -287,6 +293,89 @@ describe('checkout quote -> confirm (reservation based)', () => {
     expect(paid.data.length).toBeGreaterThan(0);
     expect(paid.data.every((o) => o.status === 'paid')).toBe(true);
     expect(paid.data.some((o) => o.id === order.id)).toBe(true);
+  });
+
+  it('uses live offer and checkout versions, server totals, and a stable order key', async () => {
+    const offerId = '10000000-0000-4000-8000-000000000001';
+    const reservationId = '10000000-0000-4000-8000-000000000002';
+    const orderId = '10000000-0000-4000-8000-000000000003';
+    const idempotencyKey = '10000000-0000-4000-8000-000000000004';
+    server.use(
+      http.get(`${BASE}/catalog/offers/${offerId}/availability`, () =>
+        HttpResponse.json({ offerVersion: 8, canHold: true, availableQuantity: 2 }),
+      ),
+      http.post(`${BASE}/reservations`, async ({ request }) => {
+        expect(await request.json()).toEqual({ offerId, quantity: 1, expectedOfferVersion: 8 });
+        return HttpResponse.json({ id: reservationId });
+      }),
+      http.get(`${BASE}/reservations/${reservationId}/checkout`, () =>
+        HttpResponse.json({
+          checkoutTermsVersion: 6,
+          subtotalMinor: '10001',
+          taxMinor: '750',
+          deliveryFeeMinor: '125',
+          totalMinor: '10876',
+          currency: 'NGN',
+        }),
+      ),
+      http.post(`${BASE}/orders`, async ({ request }) => {
+        expect(request.headers.get('idempotency-key')).toBe(idempotencyKey);
+        expect(await request.json()).toEqual({
+          reservationId,
+          expectedCheckoutTermsVersion: 6,
+          expectedTotalMinor: '10876',
+          currency: 'NGN',
+          shippingAddress,
+        });
+        return HttpResponse.json({
+          id: orderId,
+          status: 'PENDING_PAYMENT',
+          totalMinor: '10876',
+          currency: 'NGN',
+          shippingAddress,
+        });
+      }),
+      http.post(`${BASE}/orders/${orderId}/payment`, () =>
+        HttpResponse.json({
+          orderId,
+          reference: 'mitdrone-order',
+          authorizationUrl: 'https://checkout.paystack.com/session',
+        }),
+      ),
+      http.post(`${BASE}/orders/${orderId}/payment/verify`, () =>
+        HttpResponse.json({
+          orderId,
+          reference: 'mitdrone-order',
+          status: 'SUCCEEDED',
+          amountMinor: '10876',
+          currency: 'NGN',
+        }),
+      ),
+    );
+    const items = [{ productId: offerId, quantity: 1 }];
+    const quote = await api.checkout.quote({ items, live: true });
+    expect(quote.total.amount).toBe(10876);
+    expect(quote.shipping.amount).toBe(125);
+    const request = {
+      items,
+      shippingAddress,
+      paymentIntentId: reservationId,
+      reservationId,
+      expectedCheckoutTermsVersion: quote.expectedCheckoutTermsVersion,
+      expectedTotalMinor: quote.expectedTotalMinor,
+      currency: quote.currency,
+      idempotencyKey,
+    };
+    const order = await api.checkout.confirm(request);
+    expect(order).toMatchObject({ id: orderId, status: 'pending', total: { amount: 10876 } });
+    expect(await api.checkout.confirm(request)).toMatchObject({ id: orderId });
+    expect(await api.backend.orders.initializePayment(orderId)).toMatchObject({
+      reference: 'mitdrone-order',
+    });
+    expect(await api.backend.orders.verifyPayment(orderId)).toMatchObject({ status: 'SUCCEEDED' });
+    await expect(
+      api.checkout.quote({ items: [...items, ...items], live: true }),
+    ).rejects.toMatchObject({ code: 'unsupported_cart' });
   });
 
   it('declines the 0002 test card before creating an order', async () => {

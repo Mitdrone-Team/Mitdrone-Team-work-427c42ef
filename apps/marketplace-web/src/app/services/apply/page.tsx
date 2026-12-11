@@ -1,6 +1,9 @@
-import { ServiceProviderApplicationForm } from '@/components/organizations/apply-form';
+import { RequireAuth } from '@mitdrone/auth';
 
 import type { Metadata } from 'next';
+
+import { ServiceProviderApplicationForm } from '@/components/organizations/apply-form';
+
 
 export const metadata: Metadata = {
   title: 'Service provider application',
@@ -21,7 +24,9 @@ export default async function ProviderApplyPage({
           Offer drone services to buyers. Submit your details for review.
         </p>
       </header>
-      <ServiceProviderApplicationForm resubmitOrgId={org} />
+      <RequireAuth>
+        <ServiceProviderApplicationForm resubmitOrgId={org} />
+      </RequireAuth>
     </div>
   );
 }

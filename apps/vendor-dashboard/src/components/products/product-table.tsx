@@ -64,6 +64,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 
+import { ListingCommission } from './listing-commission';
 import { ProductImageUpload, type UploadedImage } from './product-form';
 
 import type { Product, ProductStatus } from '@mitdrone/types';
@@ -577,9 +578,10 @@ function OfferFormDialog({
   );
   const [amount, setAmount] = useState(offer ? String(offer.price.amount) : '');
   const [currency, setCurrency] = useState<string>(offer?.price.currency ?? 'NGN');
-  const [rateUnit, setRateUnit] = useState(
-    offer?.rateUnit || (offer?.listingType === 'rent' ? 'day' : 'each'),
+  const [rentalUnit, setRentalUnit] = useState<'HOUR' | 'DAY' | 'WEEK'>(
+    offer?.rateUnit === 'HOUR' || offer?.rateUnit === 'WEEK' ? offer.rateUnit : 'DAY',
   );
+  const rateUnit = mode === 'SALE' ? 'ITEM' : rentalUnit;
 
   const catalogProducts = extractCatalogProducts(catalog.data);
   const productOptions =
@@ -588,12 +590,6 @@ function OfferFormDialog({
       : catalogProducts;
 
   const busy = createOffer.isPending || updateOffer.isPending;
-
-  const changeMode = (next: 'SALE' | 'RENTAL') => {
-    setMode(next);
-    if (rateUnit === 'each' && next === 'RENTAL') setRateUnit('day');
-    if (rateUnit === 'day' && next === 'SALE') setRateUnit('each');
-  };
 
   const save = async () => {
     if (!productId) {
@@ -611,10 +607,6 @@ function OfferFormDialog({
       toast.error('Currency must be a 3-letter code');
       return;
     }
-    if (!rateUnit.trim()) {
-      toast.error('Rate unit is required');
-      return;
-    }
     try {
       if (offer) {
         await updateOffer.mutateAsync({
@@ -622,7 +614,7 @@ function OfferFormDialog({
           mode,
           amountMinor,
           currency: code,
-          rateUnit: rateUnit.trim(),
+          rateUnit,
           expectedVersion: offer.version,
         });
         toast.success('Offer updated');
@@ -632,7 +624,7 @@ function OfferFormDialog({
           mode,
           amountMinor,
           currency: code,
-          rateUnit: rateUnit.trim(),
+          rateUnit,
         });
         toast.success('Offer created');
       }
@@ -657,6 +649,7 @@ function OfferFormDialog({
             saved in minor units.
           </DialogDescription>
         </DialogHeader>
+        {isEdit ? null : <ListingCommission organizationId={orgId} />}
         <div className="space-y-3">
           <div className="space-y-1.5">
             <Label htmlFor="offer-product">Catalog product</Label>
@@ -690,7 +683,7 @@ function OfferFormDialog({
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="offer-mode">Listing mode</Label>
-            <Select value={mode} onValueChange={(val) => changeMode(val as 'SALE' | 'RENTAL')}>
+            <Select value={mode} onValueChange={(val) => setMode(val as 'SALE' | 'RENTAL')}>
               <SelectTrigger id="offer-mode" aria-label="Listing mode">
                 <SelectValue />
               </SelectTrigger>
@@ -723,12 +716,23 @@ function OfferFormDialog({
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="offer-rate-unit">Rate unit</Label>
-            <Input
-              id="offer-rate-unit"
-              value={rateUnit}
-              onChange={(e) => setRateUnit(e.target.value)}
-            />
-            <p className="text-muted-foreground text-xs">e.g. each for sales, day for rentals.</p>
+            {mode === 'SALE' ? (
+              <Input id="offer-rate-unit" value="Per item" readOnly />
+            ) : (
+              <Select
+                value={rentalUnit}
+                onValueChange={(unit) => setRentalUnit(unit as typeof rentalUnit)}
+              >
+                <SelectTrigger id="offer-rate-unit" aria-label="Rate unit">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="HOUR">Per hour</SelectItem>
+                  <SelectItem value="DAY">Per day</SelectItem>
+                  <SelectItem value="WEEK">Per week</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
           </div>
         </div>
         <DialogFooter>

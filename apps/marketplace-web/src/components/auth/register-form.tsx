@@ -2,7 +2,12 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { api, getErrorMessage, applyApiError } from '@mitdrone/sdk';
-import { registerSchema, type RegisterRequest, type RegistrationTerms } from '@mitdrone/types';
+import {
+  registerSchema,
+  type RegisterRequest,
+  type RegistrationTerms,
+  type registrationProfileSchema,
+} from '@mitdrone/types';
 import { Button, Form, toast } from '@mitdrone/ui';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -14,18 +19,28 @@ import type { z } from 'zod';
 import { RootError, TextField } from '@/components/forms/fields';
 import { env } from '@/lib/env';
 
+
 type Input = z.input<typeof registerSchema>;
 
 export function RegisterForm() {
-  const [profile, setProfile] = useState<'buyer' | 'vendor' | 'service_provider'>('buyer');
+  const params = useSearchParams();
+  const next = params.get('next');
+  const [profile, setProfile] = useState<z.infer<typeof registrationProfileSchema>>(
+    next === '/services/apply' ? 'service_provider' : next === '/sell/apply' ? 'vendor' : 'buyer',
+  );
+  const destination =
+    profile === 'vendor'
+      ? '/sell/apply'
+      : profile === 'service_provider'
+        ? '/services/apply'
+        : next;
+  const query = destination ? `?next=${encodeURIComponent(destination)}` : '';
   const [terms, setTerms] = useState<RegistrationTerms | null>(null);
   const [termsError, setTermsError] = useState<string>();
   const [waitingForVerification, setWaitingForVerification] = useState(false);
   const [resending, setResending] = useState(false);
   const [countryCode, setCountryCode] = useState('+234');
   const [phoneLocal, setPhoneLocal] = useState('');
-  const params = useSearchParams();
-  const next = params.get('next');
   const form = useForm<Input, unknown, RegisterRequest>({
     resolver: zodResolver(registerSchema) as unknown as Resolver<Input, unknown, RegisterRequest>,
     defaultValues: {
@@ -46,13 +61,16 @@ export function RegisterForm() {
       .then((result) => {
         if (!active) return;
         setTerms(result);
+        setTermsError(undefined);
         const key =
           profile === 'service_provider'
             ? 'serviceProvider'
             : profile === 'vendor'
               ? 'vendor'
               : 'buyer';
-        form.setValue('termsVersion', result[key]);
+        form.setValue('termsVersion', result[key] ?? '');
+        if (!result[key])
+          setTermsError('Registration terms are unavailable for this account type.');
       })
       .catch((error: unknown) => {
         if (active) setTermsError(getErrorMessage(error, 'Could not load the current terms.'));
@@ -89,12 +107,12 @@ export function RegisterForm() {
           Resend verification email
         </Button>
         <p className="text-center text-sm">
-          <Link href="/verify-email" className="text-primary font-medium hover:underline">
+          <Link href={`/verify-email${query}`} className="text-primary font-medium hover:underline">
             Enter verification code
           </Link>
         </p>
         <p className="text-center text-sm">
-          <Link href="/login" className="text-primary font-medium hover:underline">
+          <Link href={`/login${query}`} className="text-primary font-medium hover:underline">
             Back to sign in
           </Link>
         </p>
@@ -118,7 +136,7 @@ export function RegisterForm() {
         {(
           [
             ['buyer', 'Buyer'],
-            ['vendor', 'Vendor'],
+            ['vendor', 'Seller'],
             ['service_provider', 'Service Provider'],
           ] as const
         ).map(([value, label]) => (
@@ -128,7 +146,9 @@ export function RegisterForm() {
             aria-pressed={profile === value}
             className={`rounded-full px-2 py-2 font-medium transition-colors ${profile === value ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'}`}
             onClick={() => {
+              if (value === profile) return;
               setProfile(value);
+              form.setValue('acceptedTerms', false);
               const termsKey =
                 value === 'service_provider'
                   ? 'serviceProvider'
@@ -148,7 +168,7 @@ export function RegisterForm() {
           noValidate
           onSubmit={form.handleSubmit(async (values) => {
             try {
-              await api.auth.register(values);
+              await api.auth.register({ ...values, profile });
               setWaitingForVerification(true);
             } catch (error) {
               applyApiError(form, error);
@@ -165,9 +185,12 @@ export function RegisterForm() {
             autoComplete="email"
           />
           <div className="space-y-2">
-            <label className="text-sm font-medium leading-none">Phone</label>
+            <label htmlFor="registration-phone" className="text-sm font-medium leading-none">
+              Phone
+            </label>
             <div className="flex gap-2">
               <select
+                aria-label="Country calling code"
                 value={countryCode}
                 onChange={(e) => {
                   setCountryCode(e.target.value);
@@ -184,6 +207,7 @@ export function RegisterForm() {
                 <option value="+254">🇰🇪 +254</option>
               </select>
               <input
+                id="registration-phone"
                 type="tel"
                 inputMode="numeric"
                 placeholder="8012345678"
@@ -245,7 +269,7 @@ export function RegisterForm() {
             type="submit"
             className="w-full"
             loading={form.formState.isSubmitting}
-            disabled={!terms || Boolean(termsError)}
+            disabled={!form.watch('termsVersion') || Boolean(termsError)}
           >
             Create account
           </Button>
