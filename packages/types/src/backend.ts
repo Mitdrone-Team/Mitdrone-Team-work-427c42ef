@@ -12,6 +12,8 @@
 
 import { z } from 'zod';
 
+import { addressSchema } from './api';
+
 /* ========================================================================
    Enums and literal unions from the backend spec
    ======================================================================== */
@@ -76,6 +78,7 @@ export interface BackendPaginatedResponse<T> {
    ======================================================================== */
 
 export const RegisterDtoSchema = z.object({
+  profile: z.enum(['buyer', 'vendor', 'service_provider']).optional(),
   email: z.string().email().max(254),
   acceptedTerms: z.boolean().refine((v) => v === true, {
     message: 'Accepted terms must be true',
@@ -83,8 +86,8 @@ export const RegisterDtoSchema = z.object({
   termsVersion: z.string(),
   fullName: z.string(),
   phone: z.string(),
-  confirmPassword: z.string().max(128),
-  password: z.string().max(128),
+  confirmPassword: z.string().min(8).max(128),
+  password: z.string().min(8).max(128),
   displayName: z.string().optional(),
 });
 export type RegisterDto = z.infer<typeof RegisterDtoSchema>;
@@ -103,8 +106,8 @@ export const LoginDtoSchema = z.object({
 export type LoginDto = z.infer<typeof LoginDtoSchema>;
 
 export const VerifyEmailDtoSchema = z.object({
-  token: z.string().length(43),
-  password: z.string().max(128),
+  email: z.string().email().max(254),
+  code: z.string().regex(/^[0-9]{6}$/),
 });
 export type VerifyEmailDto = z.infer<typeof VerifyEmailDtoSchema>;
 
@@ -121,7 +124,7 @@ export type ResetPasswordDto = z.infer<typeof ResetPasswordDtoSchema>;
 
 export const ChangePasswordDtoSchema = z.object({
   currentPassword: z.string().max(128),
-  newPassword: z.string().min(15).max(128),
+  newPassword: z.string().min(8).max(128),
 });
 export type ChangePasswordDto = z.infer<typeof ChangePasswordDtoSchema>;
 
@@ -139,7 +142,7 @@ export const ApplicationDtoSchema = z.object({
   businessAddress: z.string(),
   location: z.string(),
   businessType: z.enum(BusinessType),
-  businessRegistrationDetails: z.string(),
+  businessRegistrationDetails: z.string().optional(),
   productCategories: z.array(z.string()),
   description: z.string(),
   capabilities: z.array(z.enum(Capability)),
@@ -158,7 +161,7 @@ export const ServiceProviderApplicationDtoSchema = z.object({
   serviceCategories: z.array(z.string()),
   experience: z.string(),
   equipmentAndCapabilities: z.string(),
-  certificationsOrLicences: z.string(),
+  certificationsOrLicences: z.string().optional(),
   portfolio: z.string(),
 });
 export type ServiceProviderApplicationDto = z.infer<typeof ServiceProviderApplicationDtoSchema>;
@@ -380,7 +383,7 @@ export interface Reservation {
 export const CheckoutTermsDtoSchema = z.object({
   enabled: z.boolean(),
   expectedOfferVersion: z.number(),
-  expectedVersion: z.number(),
+  expectedVersion: z.number().optional(),
   rentalRounding: z.enum(RentalRounding).nullable().optional(),
   taxBasisPoints: z.number().min(0).max(10000),
   taxRounding: z.enum(TaxRounding),
@@ -391,6 +394,7 @@ export const CheckoutTermsDtoSchema = z.object({
 export type CheckoutTermsDto = z.infer<typeof CheckoutTermsDtoSchema>;
 
 export const CreateOrderDtoSchema = z.object({
+  shippingAddress: addressSchema.optional(),
   reservationId: z.string().uuid(),
   expectedCheckoutTermsVersion: z.number(),
   expectedTotalMinor: z.string(),

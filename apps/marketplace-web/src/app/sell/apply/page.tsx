@@ -1,6 +1,9 @@
-import { VendorApplicationForm } from '@/components/organizations/apply-form';
+import { RequireAuth } from '@mitdrone/auth';
 
 import type { Metadata } from 'next';
+
+import { VendorApplicationForm } from '@/components/organizations/apply-form';
+
 
 export const metadata: Metadata = { title: 'Vendor application', robots: { index: false } };
 
@@ -18,7 +21,9 @@ export default async function VendorApplyPage({
           Submit your business details for review. We will email you when a decision is made.
         </p>
       </header>
-      <VendorApplicationForm resubmitOrgId={org} />
+      <RequireAuth>
+        <VendorApplicationForm resubmitOrgId={org} />
+      </RequireAuth>
     </div>
   );
 }

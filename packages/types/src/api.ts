@@ -9,7 +9,7 @@ import type { Payout } from './payout';
 import type { Category, Product } from './product';
 import type { ServiceListing } from './service';
 import type { User } from './user';
-import type { Vendor, VendorKYC, VendorStats } from './vendor';
+import type { PublicVendor, Vendor, VendorKYC, VendorStats } from './vendor';
 
 /* ---------- Errors ---------- */
 export interface ApiErrorBody {
@@ -26,15 +26,18 @@ export const loginSchema = z.object({
 });
 export type LoginRequest = z.infer<typeof loginSchema>;
 
+export const registrationProfileSchema = z.enum(['buyer', 'vendor', 'service_provider']);
+
 export const registerSchema = z
   .object({
-    email: z.string().email('Enter a valid email').max(254),
+    profile: registrationProfileSchema.optional(),
+    email: z.string().trim().email('Enter a valid email').max(254),
     acceptedTerms: z.boolean().refine((accepted) => accepted, {
       message: 'Accept the terms to continue',
     }),
     termsVersion: z.string().min(1),
-    fullName: z.string().min(2, 'Enter your full name'),
-    phone: z.string().min(1, 'Enter your phone number'),
+    fullName: z.string().trim().min(2, 'Enter your full name').max(120),
+    phone: z.string().regex(/^\+[1-9][0-9]{6,14}$/, 'Enter a valid phone number'),
     password: z.string().min(8, 'Password must be at least 8 characters').max(128),
     confirmPassword: z.string().max(128),
     displayName: z.string().optional(),
@@ -168,7 +171,7 @@ export type ListResponse<T> = Paginated<T>;
 /* ---------- Search ---------- */
 export interface SearchResults {
   products: Product[];
-  vendors: Vendor[];
+  vendors: PublicVendor[];
   manufacturers: Manufacturer[];
   services: ServiceListing[];
   categories: Category[];
@@ -176,6 +179,7 @@ export interface SearchResults {
 
 /* ---------- Cart and checkout ---------- */
 export interface CartQuoteRequest {
+  live?: boolean;
   items: { productId: ID; variantId?: ID; quantity: number }[];
   couponCode?: string;
 }
@@ -200,6 +204,9 @@ export interface ConfirmCheckoutRequest extends CreatePaymentIntentRequest {
    * reservation checkout quote (`GET /reservations/{id}/checkout`).
    */
   expectedTotalMinor?: string;
+  expectedCheckoutTermsVersion?: number;
+  currency?: string;
+  idempotencyKey?: string;
   couponCode?: string;
   /** Mock only. A card ending 0002 is declined to demo the error path. */
   paymentMethod?: { last4?: string; brand?: string };

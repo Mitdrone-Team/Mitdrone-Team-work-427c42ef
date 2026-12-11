@@ -170,8 +170,9 @@ export const useCartQuote = (request: CartQuoteRequest, o: Opts = {}) =>
     queryKey: keys.me('cart-quote', request),
     queryFn: () => api.checkout.quote(request),
     enabled: request.items.length > 0 && (o.enabled ?? true),
-    placeholderData: keepPreviousData,
-    staleTime: 0,
+    placeholderData: request.live ? undefined : keepPreviousData,
+    staleTime: request.live ? Infinity : 0,
+    retry: request.live ? false : undefined,
   });
 
 export const useCreatePaymentIntent = () =>

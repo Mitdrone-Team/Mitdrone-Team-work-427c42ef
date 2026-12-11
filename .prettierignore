@@ -6,4 +6,3 @@ coverage
 package-lock.json
 playwright-report
 **/public/mockServiceWorker.js
-docs/openapi.yaml

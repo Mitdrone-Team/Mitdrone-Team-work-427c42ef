@@ -29,7 +29,7 @@ const passwordResetFormSchema = resetPasswordSchema
   });
 type PasswordResetFormInput = z.input<typeof passwordResetFormSchema>;
 
-export function VerifyEmailForm() {
+export function VerifyEmailForm({ next }: { next?: string }) {
   const [verified, setVerified] = useState(false);
   const [resending, setResending] = useState(false);
   const [codeDigits, setCodeDigits] = useState<string[]>(Array(6).fill(''));
@@ -43,10 +43,12 @@ export function VerifyEmailForm() {
       <div className="space-y-4 text-center" role="status">
         <h1 className="text-2xl font-semibold tracking-tight">Email verified</h1>
         <p className="text-muted-foreground text-sm">
-          Your email is verified. Sign in to continue. Vendor approval is a separate process.
+          Your email is verified. Sign in to continue.
         </p>
         <Button asChild className="w-full">
-          <Link href="/login">Continue to sign in</Link>
+          <Link href={next ? `/login?next=${encodeURIComponent(next)}` : '/login'}>
+            Continue to sign in
+          </Link>
         </Button>
       </div>
     );

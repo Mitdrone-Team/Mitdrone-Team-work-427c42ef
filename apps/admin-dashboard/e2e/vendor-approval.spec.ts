@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test('admin approves a pending vendor', async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('Email').fill('admin@mitdrone.test');
-  await page.getByLabel('Password').fill('Password123!');
+  await page.getByLabel('Password', { exact: true }).fill('Password123!');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('link', { name: /Dashboard/ })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Platform overview' })).toBeVisible();

@@ -1,36 +1,35 @@
 'use client';
 
-import { getErrorMessage, useBackendOrder, useMyOrder } from '@mitdrone/sdk';
+import { api, getErrorMessage, useMyOrder } from '@mitdrone/sdk';
 import { Button, ErrorState, Skeleton, StatusBadge } from '@mitdrone/ui';
 import { formatDateTime, formatMoney } from '@mitdrone/utils';
 import { CheckCircle2 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useState } from 'react';
 
-import type { Order } from '@mitdrone/types';
+import { env } from '@/lib/env';
+import { redirectToPaystack } from '@/lib/paystack';
 
-function unwrapOrder(raw: unknown): Order | undefined {
-  if (!raw || typeof raw !== 'object') return undefined;
-  const record = raw as Record<string, unknown>;
-  return (('order' in record ? record.order : record) as Order) ?? undefined;
-}
+export function OrderDetail({ id, placed }: { id: string; placed: boolean }) {
+  const { data: order, isPending, isError, error, refetch } = useMyOrder(id);
+  const [paymentError, setPaymentError] = useState<string>();
+  const [paying, setPaying] = useState(false);
+  const paystack =
+    env.NEXT_PUBLIC_ENABLE_MOCKS === 'false' && env.NEXT_PUBLIC_PAYSTACK_ENABLED === 'true';
 
-export function OrderDetail({
-  id,
-  placed,
-  useBackend = false,
-}: {
-  id: string;
-  placed: boolean;
-  /** When true, fetch the order from backend endpoints instead of the mock API. */
-  useBackend?: boolean;
-}) {
-  const backendOrder = useBackendOrder(id);
-  const mockOrder = useMyOrder(id);
-  const { data: raw, isPending, isError, error, refetch } = useBackend
-    ? backendOrder
-    : mockOrder;
-  const order = unwrapOrder(raw);
+  async function resumePayment() {
+    setPaymentError(undefined);
+    setPaying(true);
+    try {
+      redirectToPaystack(await api.backend.orders.initializePayment(id), id);
+    } catch (error) {
+      setPaymentError(getErrorMessage(error));
+    } finally {
+      setPaying(false);
+    }
+  }
+
   if (isPending)
     return (
       <div className="space-y-4">
@@ -47,18 +46,9 @@ export function OrderDetail({
       />
     );
 
-  if (!order)
-    return (
-      <ErrorState
-        title="We could not load this order"
-        description="The order could not be found."
-        onRetry={() => refetch()}
-      />
-    );
-
   return (
     <div className="space-y-6">
-      {placed ? (
+      {placed && order.status === 'paid' ? (
         <div role="status" className="bg-success/5 flex items-start gap-3 rounded-xl border p-4">
           <CheckCircle2 className="text-success mt-0.5 size-5" aria-hidden="true" />
           <div>
@@ -79,6 +69,22 @@ export function OrderDetail({
         </div>
         <StatusBadge status={order.status} />
       </header>
+
+      {paystack && order.status === 'pending' ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button loading={paying} onClick={() => void resumePayment()}>
+            Continue to Paystack
+          </Button>
+          <Button asChild variant="outline">
+            <Link href={`/payment/complete?orderId=${order.id}`}>Check payment status</Link>
+          </Button>
+          {paymentError ? (
+            <p role="alert" className="text-destructive">
+              {paymentError}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
 
       <section aria-labelledby="items-h" className="bg-card rounded-xl border">
         <h2 id="items-h" className="border-b px-4 py-3 font-semibold">
@@ -109,16 +115,18 @@ export function OrderDetail({
           <h2 id="ship-h" className="font-semibold">
             Delivery
           </h2>
-          <address className="text-muted-foreground text-sm not-italic">
-            {order.shippingAddress.fullName}
-            <br />
-            {order.shippingAddress.line1}
-            {order.shippingAddress.line2 ? `, ${order.shippingAddress.line2}` : ''}
-            <br />
-            {order.shippingAddress.city}, {order.shippingAddress.state}
-            <br />
-            {order.shippingAddress.phone}
-          </address>
+          {order.shippingAddress ? (
+            <address className="text-muted-foreground text-sm not-italic">
+              {order.shippingAddress.fullName}
+              <br />
+              {order.shippingAddress.line1}
+              {order.shippingAddress.line2 ? `, ${order.shippingAddress.line2}` : ''}
+              <br />
+              {order.shippingAddress.city}, {order.shippingAddress.state}
+              <br />
+              {order.shippingAddress.phone}
+            </address>
+          ) : null}
           {order.trackingNumber ? (
             <p className="text-sm">
               Tracking: <strong>{order.trackingNumber}</strong>

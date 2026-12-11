@@ -60,11 +60,51 @@ const emptyPaginated = <T>(pageSize?: number): Paginated<T> => ({
   meta: { page: 1, pageSize: pageSize ?? 20, total: 0, totalPages: 0 },
 });
 
+/** Defensively extracts image URLs from a catalog-images response (live shape is undocumented). */
+function extractImageUrls(response: unknown): string[] {
+  const list: unknown[] = Array.isArray(response)
+    ? response
+    : Array.isArray((response as { images?: unknown })?.images)
+      ? ((response as { images: unknown[] }).images as unknown[])
+      : Array.isArray((response as { data?: unknown })?.data)
+        ? ((response as { data: unknown[] }).data as unknown[])
+        : [];
+  const urls: string[] = [];
+  for (const item of list) {
+    if (typeof item === 'string' && item.length > 0) {
+      urls.push(item);
+    } else if (typeof item === 'object' && item !== null) {
+      const record = item as Record<string, unknown>;
+      const url = record.url ?? record.publicUrl ?? record.src;
+      if (typeof url === 'string' && url.length > 0) urls.push(url);
+    }
+  }
+  return urls;
+}
+
 export const getProducts = async (query: ProductQuery = {}) =>
   (await serverApi()).catalog.products(query, { next });
-export const getProduct = cache(async (slug: string) =>
-  orNotFound((await serverApi()).catalog.product(slug, { next })),
-);
+export const getProduct = cache(async (slug: string) => {
+  const product = await orNotFound((await serverApi()).catalog.product(slug, { next }));
+  // Published images are served by the backend catalog images endpoints;
+  // prefer their URLs and fall back to the images embedded in the offer.
+  try {
+    const published = await (await serverApi()).backend.catalog.offerImages(product.id);
+    const urls = extractImageUrls(published);
+    if (urls.length > 0) {
+      return {
+        ...product,
+        images: urls.map((url, i) => ({
+          url,
+          alt: i === 0 ? product.title : `${product.title} view ${i + 1}`,
+        })),
+      };
+    }
+  } catch {
+    // Keep the embedded offer images.
+  }
+  return product;
+});
 export const getReviews = async (productId: string, query: PageParams = {}) =>
   orEmpty((await serverApi()).catalog.reviews(productId, query), emptyPaginated(query.pageSize));
 export const getCategories = cache(async () =>

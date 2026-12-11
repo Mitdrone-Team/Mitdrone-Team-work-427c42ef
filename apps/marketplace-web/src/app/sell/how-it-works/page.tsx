@@ -1,10 +1,11 @@
 import { Button } from '@mitdrone/ui';
 import { SELLING_STEPS } from '@mitdrone/utils';
 
+import type { Metadata } from 'next';
+
 import { Breadcrumbs } from '@/components/layout/breadcrumbs';
 import { env } from '@/lib/env';
 
-import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'How selling works',
@@ -17,7 +18,7 @@ const DETAIL = [
   'Add clear photos, an honest condition, price and stock. New listings are checked before they go live.',
   'Your products appear in search, categories, deals and Mitdrone Live to verified buyers.',
   'Ship with tracking. Buyers confirm delivery, and Buyer Protection covers disputes.',
-  'Payouts go to your bank account on the platform schedule, minus the commission.',
+  'Payouts go to your bank account on the platform schedule.',
 ];
 
 export default function HowItWorksPage() {

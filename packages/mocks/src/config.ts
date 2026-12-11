@@ -12,10 +12,13 @@ export function setMockConfig(partial: Partial<MockConfig>): void {
 }
 
 /**
- * Mock-only CSRF token. The live backend requires `x-csrf-token` on authenticated
- * mutations but does not document how the frontend obtains it. In mock mode this
- * constant is used to satisfy the SDK's CSRF check. Production deployments must
- * configure `getCsrfToken` against the real backend's token endpoint.
+ * Mock-only CSRF token. The live spec lists `x-csrf-token` as optional on most
+ * operations (required only on logout) and does not document token issuance.
+ * In mock mode the auth controller captures this token from the mock
+ * login/session responses and the SDK attaches it to mutations. Against the
+ * live backend the SDK additionally resolves tokens from `getCsrfToken`
+ * configuration or a readable CSRF cookie, and sends without the header when
+ * no token exists (the backend then decides).
  */
 export const MOCK_CSRF_TOKEN = 'mitdrone-mock-csrf-token';
 

@@ -1,13 +1,7 @@
 'use client';
 
 import { useAuth } from '@mitdrone/auth';
-import {
-  getErrorMessage,
-  useAdminVendor,
-  useBackendOrganization,
-  useBackendOrgReviewDecision,
-  useBackendOrgSuspend,
-} from '@mitdrone/sdk';
+import { getErrorMessage, useAdminVendor } from '@mitdrone/sdk';
 import {
   Badge,
   Button,
@@ -207,20 +201,9 @@ function KycPanel({ detail }: { detail: AdminVendorDetail }) {
   );
 }
 
-export function VendorDetail({
-  id,
-  useBackend = false,
-}: {
-  id: string;
-  /** When true, fetch from backend organization endpoints instead of mock admin API. */
-  useBackend?: boolean;
-}) {
+export function VendorDetail({ id }: { id: string }) {
   const { can } = useAuth();
-  const backendVendor = useBackendOrganization(id);
-  const mockVendor = useAdminVendor(id);
-  const q = useBackend ? backendVendor : mockVendor;
-  const review = useBackendOrgReviewDecision();
-  const suspend = useBackendOrgSuspend();
+  const q = useAdminVendor(id);
   const actions = useVendorActions();
   if (q.isPending)
     return (
@@ -239,7 +222,9 @@ export function VendorDetail({
     );
   const d = q.data as unknown as BackendVendorDetail;
   const v = d.vendor;
-  const allowed = can('admin.write') ? availableActions(v as unknown as { status: VendorStatus }) : [];
+  const allowed = can('admin.write')
+    ? availableActions(v as unknown as { status: VendorStatus })
+    : [];
 
   return (
     <>
@@ -260,19 +245,7 @@ export function VendorDetail({
                 key={a}
                 variant={a === 'approve' ? 'default' : 'outline'}
                 className={a === 'approve' ? undefined : 'text-destructive'}
-                onClick={async () => {
-                  if (useBackend) {
-                    if (a === 'approve') {
-                      await review.mutateAsync({ id, body: { expectedVersion: 1, reason: '', decision: 'APPROVE' } });
-                    } else if (a === 'reject') {
-                      await review.mutateAsync({ id, body: { expectedVersion: 1, reason: 'Rejected by admin', decision: 'REJECT' } });
-                    } else if (a === 'suspend') {
-                      await suspend.mutateAsync({ id, body: { expectedVersion: 1, reason: 'Suspended by admin' } });
-                    }
-                  } else {
-                    actions.request(a, v);
-                  }
-                }}
+                onClick={() => actions.request(a, v)}
               >
                 {ACTION_LABELS[a]}
               </Button>
@@ -309,7 +282,6 @@ export function VendorDetail({
                 <Fact label="Email">{v.email}</Fact>
                 <Fact label="Phone">{v.phone}</Fact>
                 <Fact label="Website">{v.website}</Fact>
-                <Fact label="Commission rate">{(v.commissionRate * 100).toFixed(1)}%</Fact>
                 <Fact label="Rating">
                   {v.reviewCount ? `${v.rating} (${v.reviewCount})` : 'No reviews'}
                 </Fact>

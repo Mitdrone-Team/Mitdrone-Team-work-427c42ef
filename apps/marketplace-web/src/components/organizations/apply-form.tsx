@@ -87,7 +87,7 @@ export function VendorApplicationForm({ resubmitOrgId }: { resubmitOrgId?: strin
       businessAddress,
       location,
       businessType,
-      businessRegistrationDetails,
+      businessRegistrationDetails: businessRegistrationDetails.trim() || undefined,
       productCategories: productCategories
         .split(',')
         .map((s) => s.trim())
@@ -111,13 +111,20 @@ export function VendorApplicationForm({ resubmitOrgId }: { resubmitOrgId?: strin
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{resubmitOrgId ? 'Resubmit vendor application' : 'Apply to become a vendor'}</CardTitle>
+        <CardTitle>
+          {resubmitOrgId ? 'Resubmit vendor application' : 'Apply to become a vendor'}
+        </CardTitle>
         <CardDescription>Tell us about your business and how you sell.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Business name" value={name} onChange={setName} />
-          <Field label="Business email" value={businessEmail} onChange={setBusinessEmail} type="email" />
+          <Field
+            label="Business email"
+            value={businessEmail}
+            onChange={setBusinessEmail}
+            type="email"
+          />
           <Field label="Phone" value={phone} onChange={setPhone} />
           <Field label="Owner full name" value={ownerFullName} onChange={setOwnerFullName} />
           <Field label="Business address" value={businessAddress} onChange={setBusinessAddress} />
@@ -150,7 +157,11 @@ export function VendorApplicationForm({ resubmitOrgId }: { resubmitOrgId?: strin
         />
         <div className="space-y-1.5">
           <Label htmlFor="desc">Description</Label>
-          <Textarea id="desc" value={description} onChange={(e) => setDescription(e.target.value)} />
+          <Textarea
+            id="desc"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
         </div>
         <div className="space-y-1.5">
           <Label>Capabilities</Label>
@@ -183,12 +194,14 @@ export function VendorApplicationForm({ resubmitOrgId }: { resubmitOrgId?: strin
           />
           <span>
             I accept the current Mitdrone terms of service and privacy policy.
-            {termsVersion ? <span className="text-muted-foreground"> (terms version: {termsVersion})</span> : null}
+            {termsVersion ? (
+              <span className="text-muted-foreground"> (terms version: {termsVersion})</span>
+            ) : null}
           </span>
         </label>
         <Button
           loading={pending}
-          disabled={!acceptedTerms || !name || !businessEmail}
+          disabled={!termsVersion || !acceptedTerms || !name || !businessEmail}
           onClick={() => void submit()}
         >
           {resubmitOrgId ? 'Resubmit application' : 'Submit application'}
@@ -235,7 +248,7 @@ export function ServiceProviderApplicationForm({ resubmitOrgId }: { resubmitOrgI
         .filter(Boolean),
       experience,
       equipmentAndCapabilities,
-      certificationsOrLicences,
+      certificationsOrLicences: certificationsOrLicences.trim() || undefined,
       portfolio,
     };
     try {
@@ -262,7 +275,12 @@ export function ServiceProviderApplicationForm({ resubmitOrgId }: { resubmitOrgI
       <CardContent className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Business name" value={name} onChange={setName} />
-          <Field label="Business email" value={businessEmail} onChange={setBusinessEmail} type="email" />
+          <Field
+            label="Business email"
+            value={businessEmail}
+            onChange={setBusinessEmail}
+            type="email"
+          />
           <Field label="Phone" value={phone} onChange={setPhone} />
           <Field label="Location" value={location} onChange={setLocation} />
           <Field label="Service coverage" value={serviceCoverage} onChange={setServiceCoverage} />
@@ -317,12 +335,14 @@ export function ServiceProviderApplicationForm({ resubmitOrgId }: { resubmitOrgI
           />
           <span>
             I accept the current Mitdrone terms of service and privacy policy.
-            {termsVersion ? <span className="text-muted-foreground"> (terms version: {termsVersion})</span> : null}
+            {termsVersion ? (
+              <span className="text-muted-foreground"> (terms version: {termsVersion})</span>
+            ) : null}
           </span>
         </label>
         <Button
           loading={pending}
-          disabled={!acceptedTerms || !name || !businessEmail}
+          disabled={!termsVersion || !acceptedTerms || !name || !businessEmail}
           onClick={() => void submit()}
         >
           {resubmitOrgId ? 'Resubmit application' : 'Submit application'}

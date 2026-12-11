@@ -2,6 +2,7 @@ import type { Db } from './db';
 import type {
   Customer,
   Order,
+  PublicVendor,
   Product,
   ProductSort,
   ServiceListing,
@@ -31,9 +32,14 @@ export function embedServiceVendor(db: Db, service: ServiceListing): ServiceList
   return vendor ? { ...service, vendor: summarize(vendor) } : service;
 }
 
-/** Public vendor responses never include bank details. */
-export function publicVendor(vendor: Vendor): Vendor {
-  const { bank: _bank, ...rest } = vendor;
+export function publicOrder(order: Order): Omit<Order, 'commission'> {
+  const { commission: _commission, ...rest } = order;
+  return rest;
+}
+
+/** Buyer-facing vendor responses include public business details. */
+export function publicVendor(vendor: Vendor): PublicVendor {
+  const { bank: _bank, commissionRate: _commission, ...rest } = vendor;
   return rest;
 }
 

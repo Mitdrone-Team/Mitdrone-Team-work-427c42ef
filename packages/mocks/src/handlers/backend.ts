@@ -2,10 +2,10 @@ import { COUPONS } from '@mitdrone/data';
 import { z } from 'zod';
 
 import { getDb, nextId } from '../db';
-import { ApiError, created, notFound, readBody, requireUser, route } from '../http';
-import { isCustomer, sortNewest } from '../lib';
+import { ApiError, created, notFound, readBody, requireUser, requireVendor, route } from '../http';
+import { isCustomer, publicOrder, sortNewest } from '../lib';
 
-import type { Address, Money, Order } from '@mitdrone/types';
+import type { Address, Money, Order, PaymentStatus } from '@mitdrone/types';
 
 const passthrough = z.object({}).passthrough();
 
@@ -19,6 +19,10 @@ export const healthHandlers = [
 /* ------------------------------------------------------- organizations */
 
 export const organizationHandlers = [
+  route('get', '/organizations/:vendorId/listing-commission', (ctx) => {
+    requireVendor(ctx);
+    return { rateBasisPoints: Math.round(getDb().settings.defaultCommissionRate * 10000) };
+  }),
   route('get', '/organizations', ({ url }) => {
     const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
     const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 20));
@@ -41,11 +45,9 @@ export const organizationHandlers = [
       rating: o.rating,
       reviewCount: o.reviewCount,
       productCount: o.productCount,
-      commissionRate: o.commissionRate,
       ownerId: o.ownerId,
       shipping: o.shipping,
       returnPolicy: o.returnPolicy,
-      bank: o.bank,
       kycStatus: o.kycStatus,
       createdAt: o.createdAt,
       updatedAt: o.updatedAt,
@@ -79,11 +81,9 @@ export const organizationHandlers = [
       rating: org.rating,
       reviewCount: org.reviewCount,
       productCount: org.productCount,
-      commissionRate: org.commissionRate,
       ownerId: org.ownerId,
       shipping: org.shipping,
       returnPolicy: org.returnPolicy,
-      bank: org.bank,
       kycStatus: org.kycStatus,
       createdAt: org.createdAt,
       updatedAt: org.updatedAt,
@@ -201,6 +201,22 @@ export const catalogBackendHandlers = [
 
   route('get', '/catalog/offers/:offerId/availability', ({ params }) => {
     return { offerId: params.offerId, available: true, slots: [] };
+  }),
+
+  route('get', '/catalog/products', ({ url }) => {
+    const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
+    const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 20));
+    const products = getDb().products.map((p) => ({
+      id: p.id,
+      name: p.title,
+      title: p.title,
+      slug: p.slug,
+    }));
+    const start = (page - 1) * limit;
+    return {
+      products: products.slice(start, start + limit),
+      meta: { page, limit, total: products.length, totalPages: Math.ceil(products.length / limit) },
+    };
   }),
 ];
 
@@ -612,9 +628,7 @@ function orderFromReservation(
   });
   const vendorIds = [...new Set(items.map((i) => i.vendorId))];
   const commission = items.reduce((sum, i) => {
-    const rate =
-      db.vendors.find((v) => v.id === i.vendorId)?.commissionRate ??
-      db.settings.defaultCommissionRate;
+    const rate = db.settings.defaultCommissionRate;
     return sum + Math.round(i.unitPrice.amount * i.quantity * rate);
   }, 0);
   const savedAddress = isCustomer(user)
@@ -702,7 +716,7 @@ export const orderHandlers = [
     const orders = sortNewest(getDb().orders.filter((o) => o.customerId === user.id));
     const start = (page - 1) * limit;
     return {
-      orders: orders.slice(start, start + limit),
+      orders: orders.slice(start, start + limit).map(publicOrder),
       meta: { page, limit, total: orders.length, totalPages: Math.ceil(orders.length / limit) },
     };
   }),
@@ -722,21 +736,93 @@ export const orderHandlers = [
         `Expected total ${reservation.totalMinor} does not match reservation total`,
       );
     }
-    return created(orderFromReservation(user, reservation));
+    return created(publicOrder(orderFromReservation(user, reservation)));
   }),
 
   route('get', '/orders/:id', ({ params, request }) => {
     const user = requireUser(request);
     const order = getDb().orders.find((o) => o.id === params.id && o.customerId === user.id);
     if (!order) throw notFound('Order');
-    return order;
+    return publicOrder(order);
   }),
 
   route('post', '/orders/:id/cancel', ({ params, request }) => {
     requireUser(request);
     return { id: params.id, status: 'cancelled' };
   }),
+
+  route('post', '/orders/:id/payment', ({ params, request }) => {
+    const user = requireUser(request);
+    const order = getDb().orders.find((o) => o.id === params.id && o.customerId === user.id);
+    if (!order) throw notFound('Order');
+    const payment = getDb().payments.find((p) => p.orderId === order.id);
+    const reference = payment?.providerReference ?? nextId('ref');
+    return {
+      orderId: order.id,
+      reference,
+      authorizationUrl: `https://checkout.paystack.example/${reference}`,
+      accessCode: `mock-${reference}`,
+      amountMinor: String(Math.round(order.total.amount * 100)),
+      currency: order.total.currency,
+      status: 'PENDING' as const,
+      expiresAt: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+    };
+  }),
+
+  route('post', '/orders/:id/payment/verify', ({ params, request }) => {
+    const user = requireUser(request);
+    const order = getDb().orders.find((o) => o.id === params.id && o.customerId === user.id);
+    if (!order) throw notFound('Order');
+    return paymentStatusFor(order);
+  }),
+
+  route('get', '/orders/:id/payment', ({ params, request }) => {
+    const user = requireUser(request);
+    const order = getDb().orders.find((o) => o.id === params.id && o.customerId === user.id);
+    if (!order) throw notFound('Order');
+    return paymentStatusFor(order);
+  }),
+
+  route('get', '/staff/payments/reviews', ({ request }) => {
+    requireUser(request);
+    const db = getDb();
+    const reviews = db.payments
+      .filter((p) => p.status === ('pending_review' as unknown as PaymentStatus))
+      .map((p) => {
+        const order = db.orders.find((o) => o.id === p.orderId);
+        const vendorName = order?.vendorIds
+          ? (db.vendors.find((v) => order.vendorIds.includes(v.id))?.name ?? 'Unknown')
+          : 'Unknown';
+        return {
+          id: p.id,
+          orderId: p.orderId,
+          vendorName,
+          amount: p.amount,
+          status: 'pending_review',
+          createdAt: p.createdAt,
+          reviewReason: null,
+        };
+      });
+    return { reviews, total: reviews.length };
+  }),
 ];
+
+/** Mock Paystack payment status payload (backend response shape is undocumented). */
+function paymentStatusFor(order: Order) {
+  const payment = getDb().payments.find((p) => p.orderId === order.id);
+  const now = new Date().toISOString();
+  return {
+    orderId: order.id,
+    reference: payment?.providerReference ?? order.id,
+    provider: 'paystack',
+    status: payment?.status === 'succeeded' ? ('SUCCEEDED' as const) : ('PENDING' as const),
+    amountMinor: String(Math.round(order.total.amount * 100)),
+    currency: order.total.currency,
+    paidAt: payment?.status === 'succeeded' ? (payment.createdAt ?? now) : null,
+    verifiedAt: now,
+    reviewReason: null,
+  };
+}
 
 interface StoredFile {
   id: string;
@@ -783,6 +869,11 @@ export const fileHandlers = [
     return {
       ...file,
       uploadUrl: `https://storage.mitdrone.example/files/${id}/content`,
+      upload: {
+        url: `https://storage.mitdrone.example/files/${id}/content`,
+        headers: { 'Content-Type': body.contentType },
+      },
+      file: { ...file, url: publicUrl },
     };
   }),
 
@@ -804,7 +895,7 @@ export const fileHandlers = [
     const file = storedFiles.get(params.id ?? '');
     if (!file) throw notFound('File');
     file.status = 'complete';
-    return { ...file, url: file.publicUrl };
+    return { ...file, url: file.publicUrl, file: { ...file, url: file.publicUrl } };
   }),
 
   route('get', '/files', ({ url, request }) => {

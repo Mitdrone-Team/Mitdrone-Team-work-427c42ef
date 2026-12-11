@@ -7,19 +7,13 @@
  *
  * Rules:
  * - Generate a UUID v4 for each new reservation or order intent.
- * - Send both `Idempotency-Key` and `idempotency-key` headers (HTTP headers
- *   are case-insensitive per RFC 7230; the live spec lists both variants).
+ * - Send a single `Idempotency-Key` header.
  * - Reuse the same key when retrying the same logical operation.
  * - Generate a new key for a genuinely new user intent.
- *
- * Note: The live OpenAPI spec lists both `idempotency-key` and
- * `Idempotency-Key` on the same operations. Both are sent here.
+
  */
 
-import {
-  generateIdempotencyKey,
-  IDEMPOTENCY_KEY_HEADER,
-} from '@mitdrone/types';
+import { generateIdempotencyKey, IDEMPOTENCY_KEY_HEADER } from '@mitdrone/types';
 
 export { generateIdempotencyKey };
 
@@ -71,16 +65,12 @@ export function clearIdempotencyKey(operationId: string): void {
 /**
  * Build the idempotency header map. Returns an empty object when
  * no key is supplied (caller may choose not to send the header for reads).
- *
- * The live OpenAPI spec lists both `idempotency-key` and `Idempotency-Key`
- * on reservation and order creation. Both variants are sent here for
- * compatibility; HTTP headers are case-insensitive per RFC 7230.
+
  */
 export function idempotencyHeaders(key?: string): Record<string, string> {
   if (!key) return {};
   return {
     [IDEMPOTENCY_KEY_HEADER]: key,
-    'idempotency-key': key,
   };
 }
 
@@ -89,9 +79,7 @@ export function idempotencyHeaders(key?: string): Record<string, string> {
  */
 export function isValidIdempotencyKey(value: string | undefined): boolean {
   if (!value) return false;
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-    value,
-  );
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
 /**

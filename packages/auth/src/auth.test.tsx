@@ -83,6 +83,36 @@ describe('cookie-backed AuthController', () => {
     expect(result.current.status).toBe('unauthenticated');
   });
 
+  it('uses backend platform roles and scopes organization memberships to the vendor app', async () => {
+    configureApiClient({
+      fetch: async () =>
+        Response.json({
+          user: {
+            id: customer.id,
+            email: customer.email,
+            displayName: customer.name,
+            platformRole: 'CUSTOMER',
+            emailVerifiedAt: customer.createdAt,
+          },
+          memberships: [
+            { role: 'OWNER', organization: { id: 'organization-1', status: 'PENDING' } },
+          ],
+          csrfToken: 'backend-csrf-token',
+        }),
+    });
+    const marketplace = new AuthController({ allowedRoles: ['customer'] });
+    await expect(marketplace.reloadUser()).resolves.toMatchObject({
+      role: 'customer',
+      name: customer.name,
+      emailVerified: true,
+    });
+    const vendorDashboard = new AuthController({ allowedRoles: ['vendor_owner', 'vendor_staff'] });
+    await expect(vendorDashboard.reloadUser()).resolves.toMatchObject({
+      role: 'vendor_owner',
+      vendorId: 'organization-1',
+    });
+  });
+
   it('rejects a user whose role is not permitted in this app', async () => {
     const { wrapper } = setup(['vendor_owner']);
     const { result } = renderHook(() => useAuth(), { wrapper });

@@ -5,11 +5,16 @@ import {
   getErrorMessage,
   useBackendAdjustStock,
   useBackendArchiveOffer,
+  useBackendCatalogProducts,
   useBackendConfigureRentalTerms,
+  useBackendCreateOffer,
   useBackendInitializeStock,
+  useBackendOfferImages,
+  useBackendRemoveFile,
   useBackendRentalTerms,
   useBackendStock,
   useBackendSubmitOffer,
+  useBackendUpdateOffer,
   useBackendVendorOffers,
   useBulkProducts,
   useDeleteProduct,
@@ -59,6 +64,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 
+import { ListingCommission } from './listing-commission';
+import { ProductImageUpload, type UploadedImage } from './product-form';
 
 import type { Product, ProductStatus } from '@mitdrone/types';
 import type { ColumnDef } from '@tanstack/react-table';
@@ -74,7 +81,13 @@ const STATUSES: [string, string][] = [
   ['draft', 'Draft'],
 ];
 
-type BackendOfferRow = Product & { version: number };
+type BackendOfferRow = Product & {
+  version: number;
+  /** Catalog product this offer attaches to (required by the backend offer DTOs). */
+  productId: string;
+  mode: 'SALE' | 'RENTAL';
+  rateUnit: string;
+};
 
 function offerStatusToProductStatus(status: unknown): ProductStatus {
   switch (String(status ?? '').toUpperCase()) {
@@ -98,6 +111,8 @@ function normalizeBackendOfferRow(raw: unknown): BackendOfferRow {
   const o = (raw ?? {}) as Record<string, unknown>;
   const productSrc = o.product && typeof o.product === 'object' ? o.product : o;
   const prod = productSrc as Record<string, unknown>;
+  const nestedProduct =
+    o.product && typeof o.product === 'object' ? (o.product as Record<string, unknown>) : undefined;
   const imagesRaw = Array.isArray(prod.images) ? prod.images : [];
   const images = imagesRaw.map((img) => {
     const r = (img ?? {}) as Record<string, unknown>;
@@ -153,6 +168,9 @@ function normalizeBackendOfferRow(raw: unknown): BackendOfferRow {
     createdAt: String(o.createdAt ?? now),
     updatedAt: String(o.updatedAt ?? now),
     version: Number(o.version ?? 1),
+    productId: String(o.productId ?? nestedProduct?.id ?? ''),
+    mode: mode === 'RENTAL' ? 'RENTAL' : 'SALE',
+    rateUnit: String(o.rateUnit ?? prod.rateUnit ?? (mode === 'RENTAL' ? 'day' : 'each')),
   };
 }
 
@@ -169,7 +187,7 @@ function BackendOfferActions({ orgId, offer }: { orgId: string; offer: BackendOf
   const terms = useBackendRentalTerms(orgId, offer.id);
   const saveTerms = useBackendConfigureRentalTerms(orgId, offer.id);
 
-  const [dialog, setDialog] = useState<'stock' | 'terms'>();
+  const [dialog, setDialog] = useState<'stock' | 'terms' | 'images' | 'offer'>();
   const stockVersion = Number((stock.data as { version?: number } | undefined)?.version ?? 1);
   const hasStock = Boolean(stock.data);
   const termsVersion = Number((terms.data as { version?: number } | undefined)?.version ?? 1);
@@ -245,6 +263,10 @@ function BackendOfferActions({ orgId, offer }: { orgId: string; offer: BackendOf
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setDialog('stock')}>Manage stock</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setDialog('terms')}>Rental terms</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setDialog('images')}>Manage photos</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setDialog('offer')}>
+            Price &amp; listing mode
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
           {offer.status === 'draft' || offer.status === 'flagged' ? (
             <DropdownMenuItem disabled={busy} onSelect={() => void run('submit')}>
@@ -379,6 +401,362 @@ function BackendOfferActions({ orgId, offer }: { orgId: string; offer: BackendOf
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={dialog === 'images'} onOpenChange={(o) => !o && setDialog(undefined)}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Listing photos — {offer.title}</DialogTitle>
+            <DialogDescription>Photos shown on the storefront for this listing.</DialogDescription>
+          </DialogHeader>
+          <OfferPhotos offerId={offer.id} />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialog(undefined)}>
+              Done
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {dialog === 'offer' ? (
+        <OfferFormDialog orgId={orgId} offer={offer} onClose={() => setDialog(undefined)} />
+      ) : null}
+    </>
+  );
+}
+
+/** Defensively extracts published images from a catalog-images response (live shape is undocumented). */
+function extractOfferImages(response: unknown): { id?: string; url: string }[] {
+  const record = (response ?? {}) as Record<string, unknown>;
+  const list: unknown[] = Array.isArray(response)
+    ? response
+    : Array.isArray(record.images)
+      ? (record.images as unknown[])
+      : Array.isArray(record.data)
+        ? (record.data as unknown[])
+        : Array.isArray(record.files)
+          ? (record.files as unknown[])
+          : [];
+  const out: { id?: string; url: string }[] = [];
+  for (const item of list) {
+    if (typeof item === 'string' && item.length > 0) {
+      out.push({ url: item });
+    } else if (typeof item === 'object' && item !== null) {
+      const r = item as Record<string, unknown>;
+      const url =
+        typeof r.url === 'string' ? r.url : typeof r.publicUrl === 'string' ? r.publicUrl : '';
+      if (url.length > 0) {
+        out.push({
+          id: typeof r.id === 'string' ? r.id : typeof r.fileId === 'string' ? r.fileId : undefined,
+          url,
+        });
+      }
+    }
+  }
+  return out;
+}
+
+/** Published offer photos (catalog images endpoint) + OFFER_IMAGE uploads to R2. */
+function OfferPhotos({ offerId }: { offerId: string }) {
+  const images = useBackendOfferImages(offerId);
+  const removeFile = useBackendRemoveFile();
+  const [uploaded, setUploaded] = useState<UploadedImage[]>([]);
+  const published = extractOfferImages(images.data);
+
+  const handleChange = (next: UploadedImage[]) => {
+    setUploaded(next);
+    void images.refetch();
+  };
+
+  const removePublished = async (id: string) => {
+    try {
+      await removeFile.mutateAsync(id);
+      toast.success('Photo removed');
+      void images.refetch();
+    } catch (e) {
+      toast.error(getErrorMessage(e));
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      {images.isPending ? (
+        <Skeleton className="h-24 w-full" />
+      ) : published.length > 0 ? (
+        <div className="grid grid-cols-3 gap-2">
+          {published.map((img, i) => (
+            <div
+              key={`${img.url}-${i}`}
+              className="relative aspect-square overflow-hidden rounded-lg border"
+            >
+              <Image
+                src={img.url}
+                alt={`Offer photo ${i + 1}`}
+                fill
+                sizes="(max-width: 640px) 33vw, 160px"
+                className="h-full w-full object-cover"
+              />
+              {img.id ? (
+                <Button
+                  variant="destructive"
+                  size="icon"
+                  className="absolute right-1 top-1"
+                  aria-label={`Remove photo ${i + 1}`}
+                  onClick={() => void removePublished(img.id ?? '')}
+                >
+                  ×
+                </Button>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="text-muted-foreground text-sm">
+          No published photos yet. Uploaded photos appear here once saved.
+        </p>
+      )}
+      <ProductImageUpload
+        value={uploaded}
+        onChange={handleChange}
+        resourceId={offerId}
+        purpose="OFFER_IMAGE"
+      />
+    </div>
+  );
+}
+
+/** Defensively extracts catalog products from an undocumented catalog-products response. */
+function extractCatalogProducts(response: unknown): { id: string; name: string }[] {
+  const record = (response ?? {}) as Record<string, unknown>;
+  const list: unknown[] = Array.isArray(response)
+    ? response
+    : Array.isArray(record.products)
+      ? (record.products as unknown[])
+      : Array.isArray(record.data)
+        ? (record.data as unknown[])
+        : Array.isArray(record.items)
+          ? (record.items as unknown[])
+          : [];
+  const out: { id: string; name: string }[] = [];
+  for (const item of list) {
+    if (typeof item !== 'object' || item === null) continue;
+    const r = item as Record<string, unknown>;
+    const id = typeof r.id === 'string' ? r.id : typeof r.productId === 'string' ? r.productId : '';
+    if (!id) continue;
+    const name =
+      typeof r.name === 'string' && r.name
+        ? r.name
+        : typeof r.title === 'string' && r.title
+          ? r.title
+          : id;
+    out.push({ id, name });
+  }
+  return out;
+}
+
+/**
+ * Create/update a backend offer. Backend offers attach to an existing staff
+ * catalog product, so creation starts from the catalog-products picker;
+ * editing pre-fills the current product/mode/price and sends `expectedVersion`.
+ */
+function OfferFormDialog({
+  orgId,
+  offer,
+  onClose,
+}: {
+  orgId: string;
+  offer?: BackendOfferRow;
+  onClose: () => void;
+}) {
+  const catalog = useBackendCatalogProducts({ page: 1, limit: 100 });
+  const createOffer = useBackendCreateOffer(orgId);
+  const updateOffer = useBackendUpdateOffer(orgId, offer?.id ?? '');
+  const isEdit = Boolean(offer);
+
+  const [productId, setProductId] = useState(offer?.productId || '');
+  const [mode, setMode] = useState<'SALE' | 'RENTAL'>(
+    offer?.mode ?? (offer?.listingType === 'rent' ? 'RENTAL' : 'SALE'),
+  );
+  const [amount, setAmount] = useState(offer ? String(offer.price.amount) : '');
+  const [currency, setCurrency] = useState<string>(offer?.price.currency ?? 'NGN');
+  const [rentalUnit, setRentalUnit] = useState<'HOUR' | 'DAY' | 'WEEK'>(
+    offer?.rateUnit === 'HOUR' || offer?.rateUnit === 'WEEK' ? offer.rateUnit : 'DAY',
+  );
+  const rateUnit = mode === 'SALE' ? 'ITEM' : rentalUnit;
+
+  const catalogProducts = extractCatalogProducts(catalog.data);
+  const productOptions =
+    offer?.productId && !catalogProducts.some((p) => p.id === offer.productId)
+      ? [{ id: offer.productId, name: offer.title }, ...catalogProducts]
+      : catalogProducts;
+
+  const busy = createOffer.isPending || updateOffer.isPending;
+
+  const save = async () => {
+    if (!productId) {
+      toast.error('Select a catalog product');
+      return;
+    }
+    const trimmed = amount.trim();
+    const amountMinor = trimmed === '' ? null : String(Math.round(Number(trimmed) * 100));
+    if (amountMinor !== null && !/^\d+$/.test(amountMinor)) {
+      toast.error('Enter a valid amount');
+      return;
+    }
+    const code = currency.trim().toUpperCase();
+    if (!/^[A-Z]{3}$/.test(code)) {
+      toast.error('Currency must be a 3-letter code');
+      return;
+    }
+    try {
+      if (offer) {
+        await updateOffer.mutateAsync({
+          productId,
+          mode,
+          amountMinor,
+          currency: code,
+          rateUnit,
+          expectedVersion: offer.version,
+        });
+        toast.success('Offer updated');
+      } else {
+        await createOffer.mutateAsync({
+          productId,
+          mode,
+          amountMinor,
+          currency: code,
+          rateUnit,
+        });
+        toast.success('Offer created');
+      }
+      onClose();
+    } catch (e) {
+      toast.error(getErrorMessage(e));
+    }
+  };
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{isEdit ? `Edit offer — ${offer?.title}` : 'Create offer'}</DialogTitle>
+          <DialogDescription>
+            Offers attach to an existing catalog product. The amount is entered in major units and
+            saved in minor units.
+          </DialogDescription>
+        </DialogHeader>
+        {isEdit ? null : <ListingCommission organizationId={orgId} />}
+        <div className="space-y-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="offer-product">Catalog product</Label>
+            <Select value={productId} onValueChange={setProductId}>
+              <SelectTrigger id="offer-product" aria-label="Catalog product">
+                <SelectValue placeholder="Select a product" />
+              </SelectTrigger>
+              <SelectContent>
+                {catalog.isPending ? (
+                  <SelectItem value="__loading" disabled>
+                    Loading catalog…
+                  </SelectItem>
+                ) : productOptions.length > 0 ? (
+                  productOptions.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.name}
+                    </SelectItem>
+                  ))
+                ) : (
+                  <SelectItem value="__none" disabled>
+                    No catalog products available
+                  </SelectItem>
+                )}
+              </SelectContent>
+            </Select>
+            {catalog.isError ? (
+              <p className="text-destructive text-xs">
+                Could not load the catalog. {getErrorMessage(catalog.error)}
+              </p>
+            ) : null}
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="offer-mode">Listing mode</Label>
+            <Select value={mode} onValueChange={(val) => setMode(val as 'SALE' | 'RENTAL')}>
+              <SelectTrigger id="offer-mode" aria-label="Listing mode">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="SALE">Sale</SelectItem>
+                <SelectItem value="RENTAL">Rental</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="offer-amount">Amount</Label>
+              <Input
+                id="offer-amount"
+                inputMode="decimal"
+                placeholder="0.00"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="offer-currency">Currency</Label>
+              <Input
+                id="offer-currency"
+                maxLength={3}
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+              />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="offer-rate-unit">Rate unit</Label>
+            {mode === 'SALE' ? (
+              <Input id="offer-rate-unit" value="Per item" readOnly />
+            ) : (
+              <Select
+                value={rentalUnit}
+                onValueChange={(unit) => setRentalUnit(unit as typeof rentalUnit)}
+              >
+                <SelectTrigger id="offer-rate-unit" aria-label="Rate unit">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="HOUR">Per hour</SelectItem>
+                  <SelectItem value="DAY">Per day</SelectItem>
+                  <SelectItem value="WEEK">Per week</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button loading={busy} onClick={() => void save()}>
+            {isEdit ? 'Save changes' : 'Create offer'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Header action (backend mode only) that opens the offer creation dialog. */
+function CreateOfferButton({ orgId }: { orgId: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button variant="outline" onClick={() => setOpen(true)}>
+        <Plus /> New offer
+      </Button>
+      {open ? <OfferFormDialog orgId={orgId} onClose={() => setOpen(false)} /> : null}
     </>
   );
 }
@@ -630,11 +1008,14 @@ export function ProductTable({
         title="Products"
         description="Everything you sell on Mitdrone."
         actions={
-          <Button asChild>
-            <Link href="/products/new">
-              <Plus /> Add product
-            </Link>
-          </Button>
+          <div className="flex gap-2">
+            {useBackend && v ? <CreateOfferButton orgId={v} /> : null}
+            <Button asChild>
+              <Link href="/products/new">
+                <Plus /> Add product
+              </Link>
+            </Button>
+          </div>
         }
       />
       <DataTable

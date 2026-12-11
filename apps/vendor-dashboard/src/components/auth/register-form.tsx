@@ -10,6 +10,9 @@ import { useForm, type Resolver } from 'react-hook-form';
 
 import type { z } from 'zod';
 
+import { env } from '@/lib/env';
+
+
 type Input = z.input<typeof registerSchema>;
 
 export function RegisterForm() {
@@ -37,7 +40,7 @@ export function RegisterForm() {
       .then((result) => {
         if (!active) return;
         setTerms(result);
-        form.setValue('termsVersion', result.vendor);
+        form.setValue('termsVersion', result.vendor ?? '');
       })
       .catch((error: unknown) => {
         if (active) setTermsError(getErrorMessage(error, 'Could not load the current terms.'));
@@ -73,6 +76,11 @@ export function RegisterForm() {
         >
           Resend verification email
         </Button>
+        <Button asChild>
+          <a href={`${env.NEXT_PUBLIC_MARKETPLACE_URL}/verify-email?next=%2Fsell%2Fapply`}>
+            Enter verification code
+          </a>
+        </Button>
       </div>
     );
   }
@@ -92,7 +100,7 @@ export function RegisterForm() {
           noValidate
           onSubmit={form.handleSubmit(async (values) => {
             try {
-              await api.auth.register(values);
+              await api.auth.register({ ...values, profile: 'vendor' });
               setWaitingForVerification(true);
             } catch (e) {
               applyApiError(form, e);
@@ -119,6 +127,7 @@ export function RegisterForm() {
             label="Phone"
             type="tel"
             autoComplete="tel"
+            placeholder="+2348012345678"
           />
           <TextField
             control={form.control}
@@ -165,7 +174,7 @@ export function RegisterForm() {
             type="submit"
             className="w-full"
             loading={form.formState.isSubmitting}
-            disabled={!terms || Boolean(termsError)}
+            disabled={!form.watch('termsVersion') || Boolean(termsError)}
           >
             Create account
           </Button>

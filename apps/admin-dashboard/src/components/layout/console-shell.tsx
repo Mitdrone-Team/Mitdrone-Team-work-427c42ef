@@ -44,9 +44,10 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Suspense, useState, useEffect, type ReactNode } from 'react';
 
+import { Brand } from './brand';
+
 import { useSidebarStore } from '@/stores/sidebar';
 
-import { Brand } from './brand';
 
 export const NAV = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -110,16 +111,23 @@ function Chrome({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
   const router = useRouter();
   const { collapsed, toggleCollapsed, mobileOpen, setMobileOpen } = useSidebarStore();
-  const [backendHealth, setBackendHealth] = useState<{ status?: string; service?: string } | undefined>(undefined);
+  const [backendHealth, setBackendHealth] = useState<
+    { status?: string; service?: string } | undefined
+  >(undefined);
 
   useEffect(() => {
     let active = true;
-    api.backend.health.live().then((h) => {
-      if (active) setBackendHealth(h);
-    }).catch(() => {
-      if (active) setBackendHealth(undefined);
-    });
-    return () => { active = false; };
+    api.backend.health
+      .live()
+      .then((h) => {
+        if (active) setBackendHealth(h);
+      })
+      .catch(() => {
+        if (active) setBackendHealth(undefined);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
   return (
     <div className="bg-muted/30 min-h-screen">
@@ -176,13 +184,17 @@ function Chrome({ children }: { children: ReactNode }) {
               {ROLE_LABELS[user.role]}
             </Badge>
           ) : null}
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex min-w-0 items-center gap-1">
             <ThemeToggle />
             {backendHealth ? (
               <Badge
                 variant={backendHealth.status === 'ok' ? 'default' : 'destructive'}
+                className="min-w-0"
+                title={`${backendHealth.service} backend · ${backendHealth.status}`}
               >
-                {backendHealth.service} backend · {backendHealth.status}
+                <span className="truncate">
+                  {backendHealth.service} backend · {backendHealth.status}
+                </span>
               </Badge>
             ) : null}
             {user ? (

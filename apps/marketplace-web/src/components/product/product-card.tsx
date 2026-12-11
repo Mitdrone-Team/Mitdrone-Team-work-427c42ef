@@ -104,7 +104,7 @@ export function ProductCard({
               Only {product.inventory.quantity} left
             </p>
           ) : null}
-          <div className="relative z-10 flex gap-2">
+          <div className="relative z-10 flex items-center gap-2">
             <Button
               asChild
               variant="outline"
@@ -122,11 +122,7 @@ export function ProductCard({
                 <Link href={href}>{isRental ? 'Check availability' : 'Add to cart'}</Link>
               </Button>
             ) : (
-              <AddToCartButton
-                product={product}
-                size="sm"
-                className="min-w-0 flex-1 whitespace-nowrap px-3 py-2 text-xs sm:text-sm"
-              />
+              <AddToCartButton product={product} round className="shrink-0" />
             )}
           </div>
         </div>

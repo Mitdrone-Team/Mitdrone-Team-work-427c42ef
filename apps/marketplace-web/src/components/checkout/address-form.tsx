@@ -7,9 +7,10 @@ import { NIGERIAN_STATES } from '@mitdrone/utils';
 import { useState } from 'react';
 import { useForm, type Resolver } from 'react-hook-form';
 
+import type { z } from 'zod';
+
 import { SelectField, TextField } from '@/components/forms/fields';
 
-import type { z } from 'zod';
 
 type Input = z.input<typeof addressSchema>;
 
@@ -43,7 +44,7 @@ export function AddressForm({
       <form
         className="space-y-4"
         noValidate
-        onSubmit={form.handleSubmit((values) => onSubmit(values, save))}
+        onSubmit={form.handleSubmit((values) => onSubmit(values, allowSave && save))}
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField control={form.control} name="fullName" label="Full name" autoComplete="name" />

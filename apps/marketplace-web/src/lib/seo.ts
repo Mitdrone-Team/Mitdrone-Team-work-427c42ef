@@ -2,7 +2,7 @@ import sanitizeHtml from 'sanitize-html';
 
 import { env } from './env';
 
-import type { Product, Vendor } from '@mitdrone/types';
+import type { Product, PublicVendor } from '@mitdrone/types';
 
 export const SITE_NAME = 'Mitdrone';
 export const absoluteUrl = (path: string): string =>
@@ -74,7 +74,7 @@ export function productJsonLd(product: Product, reviewCount = product.reviewCoun
   };
 }
 
-export function vendorJsonLd(vendor: Vendor) {
+export function vendorJsonLd(vendor: PublicVendor) {
   return {
     '@context': 'https://schema.org',
     '@type': 'Organization',

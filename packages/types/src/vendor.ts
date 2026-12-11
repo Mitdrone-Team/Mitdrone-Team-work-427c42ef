@@ -19,6 +19,8 @@ export interface ShippingPolicy {
   regions: string[];
 }
 
+export type PublicVendor = Omit<Vendor, 'commissionRate' | 'bank'>;
+
 export interface Vendor extends Timestamps {
   id: ID;
   slug: string;
