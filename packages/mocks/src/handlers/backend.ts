@@ -202,6 +202,22 @@ export const catalogBackendHandlers = [
   route('get', '/catalog/offers/:offerId/availability', ({ params }) => {
     return { offerId: params.offerId, available: true, slots: [] };
   }),
+
+  route('get', '/catalog/products', ({ url }) => {
+    const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
+    const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 20));
+    const products = getDb().products.map((p) => ({
+      id: p.id,
+      name: p.title,
+      title: p.title,
+      slug: p.slug,
+    }));
+    const start = (page - 1) * limit;
+    return {
+      products: products.slice(start, start + limit),
+      meta: { page, limit, total: products.length, totalPages: Math.ceil(products.length / limit) },
+    };
+  }),
 ];
 
 /* ------------------------------------------------------- vendor offers */
