@@ -21,6 +21,7 @@ import type {
 } from '@mitdrone/types';
 
 const next = { revalidate: REVALIDATE_SECONDS };
+const vendorCache = process.env.NEXT_PUBLIC_ENABLE_MOCKS === 'false' ? { revalidate: 0 } : next;
 
 /**
  * Turns an API 404 into Next's notFound(); rethrows everything else to the
@@ -111,7 +112,10 @@ export const getCategories = cache(async () =>
   orEmpty((await serverApi()).catalog.categories({}, { next }), []),
 );
 export const getVendors = async (query: PageParams & { type?: string; state?: string } = {}) =>
-  orEmpty((await serverApi()).catalog.vendors(query, { next }), emptyPaginated(query.pageSize));
+  orEmpty(
+    (await serverApi()).catalog.vendors(query, { next: vendorCache }),
+    emptyPaginated(query.pageSize),
+  );
 export const getManufacturers = async (query: PageParams & { nigerian?: boolean } = {}) =>
   orEmpty(
     (await serverApi()).catalog.manufacturers(query, { next }),
@@ -126,7 +130,7 @@ export const getLiveSessions = async () =>
   orEmpty((await serverApi()).live.sessions({ pageSize: 4 }, { next }), emptyPaginated(4));
 
 export const getVendor = cache(async (slug: string) =>
-  orNotFound((await serverApi()).catalog.vendor(slug, { next })),
+  orNotFound((await serverApi()).catalog.vendor(slug, { next: vendorCache })),
 );
 export const getManufacturer = cache(async (slug: string) =>
   orNotFound((await serverApi()).catalog.manufacturer(slug, { next })),

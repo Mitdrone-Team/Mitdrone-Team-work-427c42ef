@@ -126,7 +126,6 @@ export const publicEndpoints = (c: ApiClient) => {
           query.kind ||
           query.status ||
           query.category ||
-          query.vendor ||
           query.condition ||
           query.minPrice !== undefined ||
           query.maxPrice !== undefined ||
@@ -140,7 +139,10 @@ export const publicEndpoints = (c: ApiClient) => {
 
         // If no client-side filters, we can trust the backend's total for pagination
         if (!hasClientFilters) {
-          const response = await be.catalog.offers({ mode, page, limit }, options);
+          const response = await be.catalog.offers(
+            { mode, page, limit, ...(query.vendor ? { vendorSlug: query.vendor } : {}) },
+            options,
+          );
           const paginated = transformBackendPagination<Record<string, unknown>>(
             response as Record<string, unknown>,
             limit,
@@ -151,7 +153,10 @@ export const publicEndpoints = (c: ApiClient) => {
 
         // With client-side filters, we need to fetch all data to filter correctly
         const offers = await fetchAllPages((p) =>
-          be.catalog.offers({ mode, page: p, limit: 100 }, options),
+          be.catalog.offers(
+            { mode, page: p, limit: 100, ...(query.vendor ? { vendorSlug: query.vendor } : {}) },
+            options,
+          ),
         );
 
         // Transform offers to products
@@ -167,9 +172,6 @@ export const publicEndpoints = (c: ApiClient) => {
         }
         if (query.category) {
           data = data.filter((p) => p.categoryIds.includes(query.category!));
-        }
-        if (query.vendor) {
-          data = data.filter((p) => p.vendorId === query.vendor);
         }
         if (query.condition) {
           data = data.filter((p) => p.condition === query.condition);
@@ -322,14 +324,21 @@ export const publicEndpoints = (c: ApiClient) => {
       ) => {
         const page = query.page ?? 1;
         const limit = query.pageSize ?? 20;
-        // type/state filters have no backend equivalent — filter client-side over all pages.
+        const list = (page: number, limit: number) =>
+          c.request<unknown>('GET', routes.catalog.vendors, {
+            ...options,
+            auth: false,
+            query: { page, limit },
+          });
         if (query.type || query.state) {
-          const orgs = await fetchAllPages((p) =>
-            be.organizations.list({ page: p, limit: 100 }, options),
-          );
-          let vendors = orgs.map(transformOrganizationToVendor);
-          if (query.type) vendors = vendors.filter((v) => v.type === query.type);
-          if (query.state) vendors = vendors.filter((v) => v.state === query.state);
+          const rows = await fetchAllPages((page) => list(page, 100));
+          const vendors = rows
+            .map(transformOrganizationToVendor)
+            .filter(
+              (vendor) =>
+                (!query.type || query.type === vendor.type) &&
+                (!query.state || query.state === vendor.state),
+            );
           const start = (page - 1) * limit;
           return {
             data: vendors.slice(start, start + limit),
@@ -341,21 +350,19 @@ export const publicEndpoints = (c: ApiClient) => {
             },
           };
         }
-        const response = await be.organizations.list({ page, limit }, options);
-        const paginated = transformBackendPagination<Record<string, unknown>>(
-          response as Record<string, unknown>,
+        const result = transformBackendPagination<Record<string, unknown>>(
+          (await list(page, limit)) as Record<string, unknown>,
           limit,
         );
-        const vendors = paginated.data.map(transformOrganizationToVendor);
-        return { data: vendors, meta: paginated.meta };
+        return { ...result, data: result.data.map(transformOrganizationToVendor) };
       },
       vendor: async (slug: string, options?: RequestOptions) => {
-        const orgs = await fetchAllPages((p) =>
-          be.organizations.list({ page: p, limit: 100 }, options),
-        );
-        const org = orgs.find((o) => o.slug === slug || o.id === slug);
-        if (!org) throw notFoundError('Vendor');
-        return transformOrganizationToVendor(org);
+        const vendor = await c.request<Record<string, unknown>>('GET', routes.catalog.vendor, {
+          ...options,
+          auth: false,
+          params: { slug },
+        });
+        return transformOrganizationToVendor(vendor);
       },
       manufacturers: (query: PageParams & { nigerian?: boolean } = {}, options?: RequestOptions) =>
         c.request<Paginated<Manufacturer>>('GET', routes.catalog.manufacturers, {
@@ -443,6 +450,7 @@ export const publicEndpoints = (c: ApiClient) => {
             return {
               ...transformReservationToCartQuote({ ...quote, id }, 1),
               reservationIds: [id],
+              expiresAt: typeof quote.expiresAt === 'string' ? quote.expiresAt : undefined,
               expectedTotalMinor: quote.totalMinor,
               expectedCheckoutTermsVersion: quote.checkoutTermsVersion,
             };
@@ -480,6 +488,7 @@ export const publicEndpoints = (c: ApiClient) => {
             totalMinor: sumMinor('totalMinor'),
           }),
           reservationIds: reservations.map((r) => r.id as string),
+          expiresAt: undefined,
           expectedTotalMinor: undefined,
           expectedCheckoutTermsVersion: undefined,
         };

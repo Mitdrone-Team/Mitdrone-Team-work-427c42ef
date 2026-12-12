@@ -3,8 +3,7 @@
 import { useAuth } from '@mitdrone/auth';
 import {
   getErrorMessage,
-  useBackendCancelOrder,
-  useBackendOrder,
+  useDashboardOrder,
   useUpdateOrderStatus,
   useVendorOrder,
 } from '@mitdrone/sdk';
@@ -106,13 +105,16 @@ export function OrderDetail({
 }) {
   const { user } = useAuth();
   const v = user?.vendorId ?? '';
-  const backendOrder = useBackendOrder(id);
+  const backendOrder = useDashboardOrder({ organizationId: v ?? '' }, id, useBackend);
   const mockOrder = useVendorOrder(v, id);
-  const { data: orderRaw, isPending, isError, error, refetch } = useBackend
-    ? backendOrder
-    : mockOrder;
-  const order = orderRaw as unknown as BackendOrder;
-  const cancelOrder = useBackendCancelOrder(id);
+  const {
+    data: orderRaw,
+    isPending,
+    isError,
+    error,
+    refetch,
+  } = useBackend ? backendOrder : mockOrder;
+  const order = (useBackend ? backendOrder.data?.order : orderRaw) as unknown as BackendOrder;
   const update = useUpdateOrderStatus(v);
   const [ship, setShip] = useState(false);
   const [tracking, setTracking] = useState('');
@@ -149,16 +151,18 @@ export function OrderDetail({
         actions={
           <>
             <StatusBadge status={order.status} />
-            <Button asChild variant="outline">
-              <Link href={`/orders/packing-slips?ids=${order.id}`}>
-                <Printer /> Packing slip
-              </Link>
-            </Button>
+            {!useBackend ? (
+              <Button asChild variant="outline">
+                <Link href={`/orders/packing-slips?ids=${order.id}`}>
+                  <Printer /> Packing slip
+                </Link>
+              </Button>
+            ) : null}
           </>
         }
       />
 
-      {NEXT_ACTIONS[order.status].length > 0 ? (
+      {!useBackend && NEXT_ACTIONS[order.status].length > 0 ? (
         <Card>
           <CardHeader>
             <CardTitle>Next step</CardTitle>
@@ -273,16 +277,20 @@ export function OrderDetail({
               <CardTitle>Ship to</CardTitle>
             </CardHeader>
             <CardContent>
-              <address className="text-muted-foreground text-sm not-italic">
-                {order.shippingAddress.fullName}
-                <br />
-                {order.shippingAddress.line1}
-                {order.shippingAddress.line2 ? `, ${order.shippingAddress.line2}` : ''}
-                <br />
-                {order.shippingAddress.city}, {order.shippingAddress.state}
-                <br />
-                {order.shippingAddress.phone}
-              </address>
+              {order.shippingAddress ? (
+                <address className="text-muted-foreground text-sm not-italic">
+                  {order.shippingAddress.fullName}
+                  <br />
+                  {order.shippingAddress.line1}
+                  {order.shippingAddress.line2 ? `, ${order.shippingAddress.line2}` : ''}
+                  <br />
+                  {order.shippingAddress.city}, {order.shippingAddress.state}
+                  <br />
+                  {order.shippingAddress.phone}
+                </address>
+              ) : (
+                <p>No delivery address recorded.</p>
+              )}
               {order.trackingNumber ? (
                 <p className="mt-3 text-sm">
                   Tracking <strong>{order.trackingNumber}</strong>
@@ -348,11 +356,7 @@ export function OrderDetail({
         description="The customer will be notified and the order cannot be restored."
         confirmLabel="Cancel order"
         onConfirm={async () => {
-          if (useBackend) {
-            await cancelOrder.mutateAsync();
-          } else {
-            await move('cancelled');
-          }
+          await move('cancelled');
         }}
       />
     </>

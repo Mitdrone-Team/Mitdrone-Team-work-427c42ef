@@ -56,9 +56,12 @@ import {
   type RegistrationTermsResponse,
   type InitializePaymentResponse,
   type VerifyPaymentResponse,
+  type Order,
+  type Paginated,
 } from '@mitdrone/types';
 
 import { idempotencyHeaders } from '../idempotency';
+import { transformBackendOrderToOrder } from '../transform';
 
 import type { ApiClient, RequestOptions } from '../client';
 
@@ -78,7 +81,34 @@ function withHeaders(
 /**
  * Backend-native endpoints, grouped by domain.
  */
+function dashboardOrder(raw: Record<string, unknown>): Order {
+  const order = transformBackendOrderToOrder(raw);
+  return {
+    ...order,
+    commission: {
+      amount: Number(raw.commissionMinor ?? 0),
+      currency: order.total.currency,
+    },
+  };
+}
+
 export const backendEndpoints = (c: ApiClient) => ({
+  dashboardOrders: {
+    list: async (path: string, query: { page?: number; limit?: number }) => {
+      const result = await c.request<Paginated<Record<string, unknown>>>('GET', path, { query });
+      return { ...result, data: result.data.map(dashboardOrder) };
+    },
+    detail: async (path: string, id: string) => {
+      const raw = await c.request<Record<string, unknown>>(
+        'GET',
+        `${path}/${encodeURIComponent(id)}`,
+      );
+      return {
+        order: dashboardOrder(raw),
+        payment: raw.payment as { status?: string; providerReference?: string } | undefined,
+      };
+    },
+  },
   commission: {
     get: () => c.request<{ rateBasisPoints: number }>('GET', backendRoutes.commission.admin),
     update: (rateBasisPoints: number) =>
@@ -207,6 +237,7 @@ export const backendEndpoints = (c: ApiClient) => ({
     offers: (
       query: {
         mode?: 'SALE' | 'RENTAL';
+        vendorSlug?: string;
         page?: number;
         limit?: number;
       } = {},

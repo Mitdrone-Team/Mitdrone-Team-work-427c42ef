@@ -1,6 +1,6 @@
 'use client';
 
-import { api, getErrorMessage, useAdminOrders, useBackendOrders } from '@mitdrone/sdk';
+import { api, getErrorMessage, useAdminOrders, useDashboardOrders } from '@mitdrone/sdk';
 import {
   DataTable,
   DataTableColumnHeader,
@@ -12,12 +12,13 @@ import { formatDate, formatMoney, ORDER_STATUS_LABELS } from '@mitdrone/utils';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
+import type { Order, OrderStatus } from '@mitdrone/types';
+import type { ColumnDef } from '@tanstack/react-table';
+
 import { ExportMenu } from '@/components/common/export-menu';
 import { FilterBar } from '@/components/common/filter-bar';
 import { useUrlState } from '@/lib/url';
 
-import type { Order, OrderStatus } from '@mitdrone/types';
-import type { ColumnDef } from '@tanstack/react-table';
 
 const columns: ColumnDef<Order>[] = [
   {
@@ -79,55 +80,50 @@ export function OrdersTable({
   const status = url.get('status') as OrderStatus | undefined;
   const q = url.get('q');
   const filters = { ...(status ? { status } : {}), ...(q ? { q } : {}) };
-  const backend = useBackendOrders({ page: url.page, limit: 10 });
+  const backend = useDashboardOrders('staff', { page: url.page, limit: 10 }, useBackend);
   const mock = useAdminOrders({ page: url.page, pageSize: 10, ...filters });
-  const list = useBackend
-    ? {
-        data: (backend.data as unknown as { data: Order[]; meta: { page: number; pageSize: number; total: number; totalPages: number } }) ?? {
-          data: [],
-          meta: { page: 1, pageSize: 10, total: 0, totalPages: 1 },
-        },
-        isPending: backend.isPending,
-        isError: backend.isError,
-        error: backend.error as Error | null,
-        refetch: backend.refetch,
-      }
-    : mock;
+  const list = useBackend ? backend : mock;
   if (list.isError)
     return <ErrorState description={getErrorMessage(list.error)} onRetry={() => list.refetch()} />;
   return (
     <>
       <PageHeader
         title="Orders"
-        description="Every order on the platform. Open one to refund or review disputes."
+        description={
+          useBackend
+            ? 'View orders and payment details across the platform.'
+            : 'Every order on the platform. Open one to refund or review disputes.'
+        }
         actions={
-          <ExportMenu
-            entity="orders"
-            title="Mitdrone orders"
-            fetchData={async () => {
-              const all = await api.admin.orders({ ...filters, pageSize: 100 });
-              return {
-                headers: [
-                  'Order',
-                  'Customer',
-                  'Email',
-                  'Date',
-                  'Status',
-                  'Total (NGN)',
-                  'Commission (NGN)',
-                ],
-                rows: all.data.map((o) => [
-                  o.number,
-                  o.customerName,
-                  o.customerEmail,
-                  formatDate(o.createdAt),
-                  o.status,
-                  o.total.amount / 100,
-                  o.commission.amount / 100,
-                ]),
-              };
-            }}
-          />
+          useBackend ? undefined : (
+            <ExportMenu
+              entity="orders"
+              title="Mitdrone orders"
+              fetchData={async () => {
+                const all = await api.admin.orders({ ...filters, pageSize: 100 });
+                return {
+                  headers: [
+                    'Order',
+                    'Customer',
+                    'Email',
+                    'Date',
+                    'Status',
+                    'Total (NGN)',
+                    'Commission (NGN)',
+                  ],
+                  rows: all.data.map((o) => [
+                    o.number,
+                    o.customerName,
+                    o.customerEmail,
+                    formatDate(o.createdAt),
+                    o.status,
+                    o.total.amount / 100,
+                    o.commission.amount / 100,
+                  ]),
+                };
+              }}
+            />
+          )
         }
       />
       <DataTable
@@ -145,12 +141,14 @@ export function OrdersTable({
           onPageChange: (page) => url.set({ page }),
         }}
         toolbar={
-          <FilterBar
-            searchPlaceholder="Search order, name or email"
-            filters={[
-              { param: 'status', label: 'Status', options: Object.entries(ORDER_STATUS_LABELS) },
-            ]}
-          />
+          useBackend ? undefined : (
+            <FilterBar
+              searchPlaceholder="Search order, name or email"
+              filters={[
+                { param: 'status', label: 'Status', options: Object.entries(ORDER_STATUS_LABELS) },
+              ]}
+            />
+          )
         }
       />
     </>

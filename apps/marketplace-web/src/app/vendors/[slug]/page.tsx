@@ -2,6 +2,9 @@ import { Badge } from '@mitdrone/ui';
 import { BadgeCheck, Clock, MapPin, RotateCcw } from 'lucide-react';
 import { Suspense } from 'react';
 
+import type { SearchParams } from '@/lib/query';
+import type { Metadata } from 'next';
+
 import { VENDOR_TYPE_LABELS } from '@/components/directory/cards';
 import { Breadcrumbs } from '@/components/layout/breadcrumbs';
 import { ListingSkeleton } from '@/components/listing/listing-skeleton';
@@ -10,8 +13,6 @@ import { RatingStars } from '@/components/product/rating-stars';
 import { getVendor } from '@/lib/data';
 import { jsonLdString, vendorJsonLd } from '@/lib/seo';
 
-import type { SearchParams } from '@/lib/query';
-import type { Metadata } from 'next';
 
 export const revalidate = 60;
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<SearchParams> };
@@ -61,14 +62,18 @@ export default async function VendorPage({ params, searchParams }: Props) {
           </p>
         </div>
         <ul className="space-y-2 text-sm">
-          <li className="flex items-center gap-2">
-            <Clock className="text-primary size-4" aria-hidden="true" />
-            Ships within {vendor.shipping.handlingDays} business days
-          </li>
-          <li className="flex items-start gap-2">
-            <RotateCcw className="text-primary mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <span className="max-w-xs">{vendor.returnPolicy}</span>
-          </li>
+          {vendor.shipping ? (
+            <li className="flex items-center gap-2">
+              <Clock className="text-primary size-4" aria-hidden="true" />
+              Ships within {vendor.shipping.handlingDays} business days
+            </li>
+          ) : null}
+          {vendor.returnPolicy ? (
+            <li className="flex items-start gap-2">
+              <RotateCcw className="text-primary mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span className="max-w-xs">{vendor.returnPolicy}</span>
+            </li>
+          ) : null}
         </ul>
       </div>
     </>
