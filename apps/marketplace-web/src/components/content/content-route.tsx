@@ -53,13 +53,19 @@ type PageProps = { params: Promise<{ slug: string }> };
 export function makeContentRoute(section: ContentSection) {
   const meta = SECTION_META[section];
   async function load(slug: string) {
-    const page = await getContentPage(slug);
+    const page = await getContentPage(slug, section);
     if (page.section !== section) notFound();
     return page;
   }
   return {
     generateStaticParams: async () => {
-      if (env.NEXT_PUBLIC_ENABLE_MOCKS === 'false') return [];
+      if (
+        env.NEXT_PUBLIC_ENABLE_MOCKS === 'false' &&
+        section !== 'company' &&
+        section !== 'support'
+      ) {
+        return [];
+      }
       return (await getContentPages(section)).map((p) => ({ slug: p.slug }));
     },
     generateMetadata: async ({ params }: PageProps): Promise<Metadata> => {

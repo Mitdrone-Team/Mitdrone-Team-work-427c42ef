@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { buildContentPages } from '@mitdrone/data';
 import { isApiError, type ProductQuery } from '@mitdrone/sdk';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
@@ -156,12 +157,30 @@ export const getLiveSessionsBy = async (
     (await serverApi()).live.sessions(query, { next: { revalidate: 15 } }),
     emptyPaginated(query.pageSize),
   );
-export const getContentPages = cache(async (section?: ContentSection) =>
-  orEmpty((await serverApi()).content.pages(section, { next }), []),
+const publicInfoPages = buildContentPages().filter(
+  (page) => page.section === 'company' || page.section === 'support',
 );
-export const getContentPage = cache(async (slug: string) =>
-  orNotFound((await serverApi()).content.page(slug, { next })),
-);
+
+export const getContentPages = cache(async (section?: ContentSection) => {
+  if (section === 'company' || section === 'support') {
+    return publicInfoPages.filter((page) => page.section === section);
+  }
+  const pages = await orEmpty((await serverApi()).content.pages(section, { next }), []);
+  return section
+    ? pages
+    : [
+        ...publicInfoPages,
+        ...pages.filter((page) => page.section !== 'company' && page.section !== 'support'),
+      ];
+});
+export const getContentPage = cache(async (slug: string, section: ContentSection) => {
+  if (section === 'company' || section === 'support') {
+    const page = publicInfoPages.find((page) => page.slug === slug && page.section === section);
+    if (!page) notFound();
+    return page;
+  }
+  return orNotFound((await serverApi()).content.page(slug, { next }));
+});
 
 /* ------------------------------------------------------------------ backend */
 export const getBackendHealthLive = async (): Promise<HealthLiveResponse | undefined> => {
