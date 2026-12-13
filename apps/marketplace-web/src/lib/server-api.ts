@@ -3,6 +3,9 @@ import 'server-only';
 import { setMockConfig } from '@mitdrone/mocks';
 import { mockFetch } from '@mitdrone/mocks/fetch';
 import { api, configureApiClient } from '@mitdrone/sdk';
+import { connection } from 'next/server';
+
+import { env } from './env';
 
 export const REVALIDATE_SECONDS = 60;
 
@@ -15,11 +18,14 @@ export const REVALIDATE_SECONDS = 60;
  * only perform read requests here, so no CSRF token is required on the server.
  */
 export async function serverApi(): Promise<typeof api> {
-  if (process.env.NEXT_PUBLIC_ENABLE_MOCKS !== 'false') {
+  if (env.NEXT_PUBLIC_ENABLE_MOCKS === 'true') {
     setMockConfig({ latency: false });
     configureApiClient({
       fetch: mockFetch,
     });
+  } else {
+    // Wait for a request before reading live data so deploys can build without the API.
+    await connection();
   }
   return api;
 }

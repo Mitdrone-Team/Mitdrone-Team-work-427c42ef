@@ -2,17 +2,20 @@ import { Badge, Button } from '@mitdrone/ui';
 import { BadgeCheck, MapPin } from 'lucide-react';
 import Link from 'next/link';
 
+import type { Metadata } from 'next';
+
 import { Breadcrumbs } from '@/components/layout/breadcrumbs';
 import { RatingStars } from '@/components/product/rating-stars';
 import { ServicePrice } from '@/components/services/service-card';
 import { getService, getServiceCategories, getServices } from '@/lib/data';
+import { env } from '@/lib/env';
 
-import type { Metadata } from 'next';
 
 export const revalidate = 60;
 type Props = { params: Promise<{ slug: string }> };
 
 export async function generateStaticParams() {
+  if (env.NEXT_PUBLIC_ENABLE_MOCKS === 'false') return [];
   return (await getServices({ pageSize: 100 })).data.map((s) => ({ slug: s.slug }));
 }
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

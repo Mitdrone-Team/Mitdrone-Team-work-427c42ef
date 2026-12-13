@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
-
 import { Alert } from './alert';
 import { BusinessForm } from './business-form';
 
@@ -10,6 +9,7 @@ import type { Metadata } from 'next';
 
 import { Breadcrumbs } from '@/components/layout/breadcrumbs';
 import { getContentPage, getContentPages } from '@/lib/data';
+import { env } from '@/lib/env';
 
 export const SECTION_META: Record<ContentSection, { label: string; base: string; blurb: string }> =
   {
@@ -58,8 +58,10 @@ export function makeContentRoute(section: ContentSection) {
     return page;
   }
   return {
-    generateStaticParams: async () =>
-      (await getContentPages(section)).map((p) => ({ slug: p.slug })),
+    generateStaticParams: async () => {
+      if (env.NEXT_PUBLIC_ENABLE_MOCKS === 'false') return [];
+      return (await getContentPages(section)).map((p) => ({ slug: p.slug }));
+    },
     generateMetadata: async ({ params }: PageProps): Promise<Metadata> => {
       const page = await load((await params).slug);
       return {

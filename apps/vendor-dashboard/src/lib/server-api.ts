@@ -3,6 +3,7 @@ import 'server-only';
 import { setMockConfig } from '@mitdrone/mocks';
 import { mockFetch } from '@mitdrone/mocks/fetch';
 import { api, configureApiClient } from '@mitdrone/sdk';
+import { connection } from 'next/server';
 
 /**
  * Server Components fetch through the same SDK. In mock mode the SDK is given a fetch that calls
@@ -18,6 +19,9 @@ export async function serverApi(): Promise<typeof api> {
     configureApiClient({
       fetch: mockFetch,
     });
+  } else {
+    // Wait for a request before reading live data so deploys can build without the API.
+    await connection();
   }
   return api;
 }

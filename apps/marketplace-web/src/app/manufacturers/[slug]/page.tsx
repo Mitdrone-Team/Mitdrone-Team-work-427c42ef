@@ -2,17 +2,20 @@ import { Badge, Button } from '@mitdrone/ui';
 import { BadgeCheck, Globe, Mail, Phone } from 'lucide-react';
 import Link from 'next/link';
 
+import type { Metadata } from 'next';
+
 import { Breadcrumbs } from '@/components/layout/breadcrumbs';
 import { ProductGrid } from '@/components/product/product-card';
 import { RatingStars } from '@/components/product/rating-stars';
 import { getManufacturer, getManufacturers, getProducts } from '@/lib/data';
+import { env } from '@/lib/env';
 
-import type { Metadata } from 'next';
 
 export const revalidate = 60;
 type Props = { params: Promise<{ slug: string }> };
 
 export async function generateStaticParams() {
+  if (env.NEXT_PUBLIC_ENABLE_MOCKS === 'false') return [];
   return (await getManufacturers({ pageSize: 50 })).data.map((m) => ({ slug: m.slug }));
 }
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

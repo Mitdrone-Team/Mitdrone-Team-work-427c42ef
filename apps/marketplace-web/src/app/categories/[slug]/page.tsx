@@ -1,17 +1,20 @@
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
+import type { SearchParams } from '@/lib/query';
+import type { Metadata } from 'next';
+
 import { Breadcrumbs } from '@/components/layout/breadcrumbs';
 import { ListingSkeleton } from '@/components/listing/listing-skeleton';
 import { ProductListing } from '@/components/listing/product-listing';
 import { getCategories } from '@/lib/data';
+import { env } from '@/lib/env';
 
-import type { SearchParams } from '@/lib/query';
-import type { Metadata } from 'next';
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<SearchParams> };
 
 export async function generateStaticParams() {
+  if (env.NEXT_PUBLIC_ENABLE_MOCKS === 'false') return [];
   return (await getCategories()).map((c) => ({ slug: c.slug }));
 }
 
