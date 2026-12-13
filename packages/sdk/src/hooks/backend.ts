@@ -6,6 +6,31 @@ import { keys } from '../query-keys';
 
 import type { UploadContentType, UploadPurpose } from '@mitdrone/types';
 
+type DashboardScope = 'staff' | { organizationId: string };
+const dashboardOrdersPath = (scope: DashboardScope) =>
+  scope === 'staff'
+    ? '/admin/orders'
+    : `/organizations/${encodeURIComponent(scope.organizationId)}/orders`;
+
+export const useDashboardOrders = (
+  scope: DashboardScope,
+  query: { page?: number; limit?: number } = {},
+  enabled = true,
+) =>
+  useQuery({
+    queryKey: ['dashboard-orders', scope, query],
+    queryFn: () => api.backend.dashboardOrders.list(dashboardOrdersPath(scope), query),
+    placeholderData: keepPreviousData,
+    enabled: enabled && (scope === 'staff' || Boolean(scope.organizationId)),
+  });
+
+export const useDashboardOrder = (scope: DashboardScope, id: string, enabled = true) =>
+  useQuery({
+    queryKey: ['dashboard-order', scope, id],
+    queryFn: () => api.backend.dashboardOrders.detail(dashboardOrdersPath(scope), id),
+    enabled: enabled && Boolean(id) && (scope === 'staff' || Boolean(scope.organizationId)),
+  });
+
 /* ------------------------------------------------------------------ catalog */
 export const useBackendCatalogOffers = (
   query: { mode?: 'SALE' | 'RENTAL'; page?: number; limit?: number } = {},

@@ -1,7 +1,7 @@
 'use client';
 
 import { useAuth } from '@mitdrone/auth';
-import { getErrorMessage, useBackendOrders, useBulkOrders, useVendorOrders } from '@mitdrone/sdk';
+import { getErrorMessage, useDashboardOrders, useBulkOrders, useVendorOrders } from '@mitdrone/sdk';
 import {
   Button,
   ConfirmDialog,
@@ -28,7 +28,6 @@ import { MoreHorizontal, Printer, Search, XCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 
-
 import type { Order, OrderStatus } from '@mitdrone/types';
 import type { ColumnDef } from '@tanstack/react-table';
 
@@ -51,26 +50,18 @@ export function OrdersTable({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only react to the debounced text
   }, [debounced]);
 
-  const backend = useBackendOrders({ page: url.page, limit: 10 });
+  const backend = useDashboardOrders(
+    { organizationId: v ?? '' },
+    { page: url.page, limit: 10 },
+    useBackend,
+  );
   const mock = useVendorOrders(v, {
     page: url.page,
     pageSize: 10,
     ...(status ? { status: status as OrderStatus } : {}),
     ...(url.get('q') ? { q: url.get('q') as string } : {}),
   });
-  const orders =
-    useBackend && v
-      ? {
-          data: (backend.data as unknown as {
-            data: Order[];
-            meta: { page: number; pageSize: number; total: number; totalPages: number };
-          }) ?? { data: [], meta: { page: 1, pageSize: 10, total: 0, totalPages: 1 } },
-          isPending: backend.isPending,
-          isError: backend.isError,
-          error: backend.error as Error | null,
-          refetch: backend.refetch,
-        }
-      : mock;
+  const orders = useBackend ? backend : mock;
   const bulk = useBulkOrders(v ?? '');
   const [cancelIds, setCancelIds] = useState<{ ids: string[]; done: () => void }>();
 
@@ -138,17 +129,19 @@ export function OrdersTable({
               <DropdownMenuItem asChild>
                 <Link href={`/orders/${row.original.id}`}>View order</Link>
               </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link href={`/orders/packing-slips?ids=${row.original.id}`}>
-                  <Printer /> Print packing slip
-                </Link>
-              </DropdownMenuItem>
+              {!useBackend ? (
+                <DropdownMenuItem asChild>
+                  <Link href={`/orders/packing-slips?ids=${row.original.id}`}>
+                    <Printer /> Print packing slip
+                  </Link>
+                </DropdownMenuItem>
+              ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
         ),
       },
     ],
-    [],
+    [useBackend],
   );
 
   if (orders.isError)
@@ -160,14 +153,18 @@ export function OrdersTable({
     <>
       <PageHeader
         title="Orders"
-        description="Fulfil orders, update status and print packing slips."
+        description={
+          useBackend
+            ? 'View paid orders for your organization.'
+            : 'Fulfil orders, update status and print packing slips.'
+        }
       />
       <DataTable
         columns={columns}
         data={orders.data?.data ?? []}
         isLoading={orders.isPending}
         searchable={false}
-        enableSelection
+        enableSelection={!useBackend}
         getRowId={(o) => o.id}
         onRowClick={undefined}
         emptyTitle="No orders found"
@@ -179,37 +176,39 @@ export function OrdersTable({
           onPageChange: (page) => url.set({ page }),
         }}
         toolbar={
-          <div className="flex flex-1 flex-wrap items-center gap-2">
-            <div className="relative w-full sm:max-w-xs">
-              <Search
-                className="text-muted-foreground pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2"
-                aria-hidden="true"
-              />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search order, name or email"
-                aria-label="Search orders"
-                className="pl-9"
-              />
+          useBackend ? undefined : (
+            <div className="flex flex-1 flex-wrap items-center gap-2">
+              <div className="relative w-full sm:max-w-xs">
+                <Search
+                  className="text-muted-foreground pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2"
+                  aria-hidden="true"
+                />
+                <Input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search order, name or email"
+                  aria-label="Search orders"
+                  className="pl-9"
+                />
+              </div>
+              <Select
+                value={status ?? 'all'}
+                onValueChange={(val) => url.set({ status: val === 'all' ? null : val })}
+              >
+                <SelectTrigger aria-label="Filter by status" className="w-[170px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All statuses</SelectItem>
+                  {Object.entries(ORDER_STATUS_LABELS).map(([value, label]) => (
+                    <SelectItem key={value} value={value}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
-            <Select
-              value={status ?? 'all'}
-              onValueChange={(val) => url.set({ status: val === 'all' ? null : val })}
-            >
-              <SelectTrigger aria-label="Filter by status" className="w-[170px]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All statuses</SelectItem>
-                {Object.entries(ORDER_STATUS_LABELS).map(([value, label]) => (
-                  <SelectItem key={value} value={value}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          )
         }
         bulkActions={(rows, clear) => (
           <div className="flex flex-wrap gap-2">

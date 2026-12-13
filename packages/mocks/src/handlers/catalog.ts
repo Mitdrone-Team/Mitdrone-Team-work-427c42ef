@@ -84,6 +84,7 @@ export const catalogHandlers = [
 
   route('get', routes.catalog.vendors, ({ url }) => {
     const q = url.searchParams;
+    if (q.has('limit')) q.set('pageSize', q.get('limit')!);
     const items = getDb().vendors.filter(
       (v) =>
         v.status === 'approved' &&

@@ -33,8 +33,6 @@ import { redirectToPaystack } from '@/lib/paystack';
 import { useCartStore } from '@/stores/cart';
 import { useUiStore } from '@/stores/ui';
 
-
-
 const StripeCardForm = dynamic(() => import('./stripe-card-form'), {
   ssr: false,
   loading: () => <Skeleton className="h-24 w-full" />,
@@ -57,7 +55,7 @@ export function CheckoutFlow() {
   const [step, setStep] = useState<0 | 1>(0);
   const [choice, setChoice] = useState<string>();
   const [shipping, setShipping] = useState<AddressInput>();
-  const [error, setError] = useState<{ message: string; stock: boolean }>();
+  const [error, setError] = useState<{ message: string; stock: boolean; expired?: boolean }>();
 
   const [submitting, setSubmitting] = useState(false);
   const attempt = useRef<{ reservationId: string; key: string; orderId?: string } | undefined>(
@@ -137,6 +135,19 @@ export function CheckoutFlow() {
     setError(undefined);
     try {
       // Use the exact backend total for live orders. Demo quotes use a legacy scale.
+      if (
+        paystack &&
+        !attempt.current &&
+        quote.data?.expiresAt &&
+        Date.parse(quote.data.expiresAt) <= Date.now()
+      ) {
+        setError({
+          message: 'Your reservation expired. Refresh the quote to continue.',
+          stock: false,
+          expired: true,
+        });
+        return;
+      }
       const reservationIds = quote.data?.reservationIds ?? [];
       if (reservationIds.length === 0 || !quote.data) {
         throw new Error('Your cart quote is unavailable. Please review your cart and try again.');
@@ -177,6 +188,7 @@ export function CheckoutFlow() {
       setError({
         message: getErrorMessage(e),
         stock: isApiError(e) && e.code === 'insufficient_stock',
+        expired: !attempt.current?.orderId && isApiError(e) && e.code === 'HOLD_EXPIRED',
       });
     } finally {
       inFlight.current = false;
@@ -304,7 +316,7 @@ export function CheckoutFlow() {
                 <Button
                   size="lg"
                   loading={busy}
-                  disabled={!quote.data || quote.isFetching}
+                  disabled={!quote.data || quote.isFetching || Boolean(error?.expired)}
                   onClick={() => void pay()}
                 >
                   Continue to Paystack
@@ -319,8 +331,15 @@ export function CheckoutFlow() {
                     </Link>
                   </Button>
                 ) : null}
-                {quote.isError ? (
-                  <Button variant="outline" onClick={() => void quote.refetch()}>
+                {quote.isError || error?.expired ? (
+                  <Button
+                    variant="outline"
+                    disabled={quote.isFetching}
+                    onClick={async () => {
+                      const refreshed = await quote.refetch();
+                      if (refreshed.isSuccess) setError(undefined);
+                    }}
+                  >
                     Refresh checkout quote
                   </Button>
                 ) : null}

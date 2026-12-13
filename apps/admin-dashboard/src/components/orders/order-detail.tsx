@@ -1,20 +1,13 @@
 'use client';
 
 import { useAuth } from '@mitdrone/auth';
-import {
-  getErrorMessage,
-  useAdminOrder,
-  useBackendCancelOrder,
-  useBackendOrder,
-  useRefundOrder,
-} from '@mitdrone/sdk';
+import { getErrorMessage, useAdminOrder, useDashboardOrder, useRefundOrder } from '@mitdrone/sdk';
 import {
   Button,
   Card,
   CardContent,
   CardHeader,
   CardTitle,
-  ConfirmDialog,
   ErrorState,
   PageHeader,
   ReasonDialog,
@@ -107,13 +100,11 @@ export function OrderDetail({
   useBackend?: boolean;
 }) {
   const { can } = useAuth();
-  const backendOrder = useBackendOrder(id);
+  const backendOrder = useDashboardOrder('staff', id, useBackend);
   const mockOrder = useAdminOrder(id);
   const q = useBackend ? backendOrder : mockOrder;
   const refund = useRefundOrder();
-  const cancelOrder = useBackendCancelOrder(id);
   const [open, setOpen] = useState(false);
-  const [cancelOpen, setCancelOpen] = useState(false);
 
   if (q.isPending)
     return (
@@ -135,7 +126,10 @@ export function OrderDetail({
   const payment = qData.payment;
   const disputes = qData.disputes ?? [];
   const canRefund =
-    can('admin.write') && REFUNDABLE.includes(order.status) && Boolean(order.paymentId);
+    !useBackend &&
+    can('admin.write') &&
+    REFUNDABLE.includes(order.status) &&
+    Boolean(order.paymentId);
 
   return (
     <>
@@ -148,16 +142,6 @@ export function OrderDetail({
             {canRefund ? (
               <Button variant="outline" className="text-destructive" onClick={() => setOpen(true)}>
                 <Undo2 /> Refund order
-              </Button>
-            ) : null}
-            {useBackend ? (
-              <Button
-                variant="outline"
-                className="text-destructive"
-                onClick={() => setCancelOpen(true)}
-                disabled={order.status === 'cancelled' || order.status === 'refunded'}
-              >
-                Cancel order
               </Button>
             ) : null}
           </>
@@ -248,13 +232,17 @@ export function OrderDetail({
             <CardContent className="space-y-1 text-sm">
               <p className="font-medium">{order.customerName}</p>
               <p className="text-muted-foreground">{order.customerEmail}</p>
-              <address className="text-muted-foreground pt-2 not-italic">
-                {order.shippingAddress.line1}
-                <br />
-                {order.shippingAddress.city}, {order.shippingAddress.state}
-                <br />
-                {order.shippingAddress.phone}
-              </address>
+              {order.shippingAddress ? (
+                <address className="text-muted-foreground pt-2 not-italic">
+                  {order.shippingAddress.line1}
+                  <br />
+                  {order.shippingAddress.city}, {order.shippingAddress.state}
+                  <br />
+                  {order.shippingAddress.phone}
+                </address>
+              ) : (
+                <p>No delivery address recorded.</p>
+              )}
             </CardContent>
           </Card>
           <Card>
@@ -265,9 +253,13 @@ export function OrderDetail({
               {payment ? (
                 <>
                   <div className="flex items-center justify-between">
-                    <span className="capitalize">
-                      {payment.brand} •••• {payment.last4}
-                    </span>
+                    {payment.last4 ? (
+                      <span className="capitalize">
+                        {payment.brand} •••• {payment.last4}
+                      </span>
+                    ) : (
+                      <span>Paystack</span>
+                    )}
                     <StatusBadge status={payment.status ?? ''} />
                   </div>
                   <p className="text-muted-foreground font-mono text-xs">
@@ -317,17 +309,6 @@ export function OrderDetail({
             .mutateAsync({ id: order.id, reason })
             .then(() => toast.success(`Order ${order.number} refunded`))
             .catch((e) => toast.error(getErrorMessage(e)));
-        }}
-      />
-      <ConfirmDialog
-        open={cancelOpen}
-        onOpenChange={setCancelOpen}
-        destructive
-        title={`Cancel order ${order.number}?`}
-        description="The customer will be notified and the order cannot be restored."
-        confirmLabel="Cancel order"
-        onConfirm={async () => {
-          await cancelOrder.mutateAsync().then(() => toast.success(`Order ${order.number} cancelled`)).catch((e) => toast.error(getErrorMessage(e)));
         }}
       />
     </>

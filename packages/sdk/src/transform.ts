@@ -33,7 +33,7 @@ export function transformOfferToProduct(offer: Record<string, unknown>): Product
     listingType,
     condition: (offer.condition as Product['condition']) ?? 'new',
     status: mapOfferStatusToProductStatus(offer.status as string),
-    vendorId: offer.organizationId as string,
+    vendorId: (offer.organizationId ?? offer.vendorSlug ?? '') as string,
     manufacturerId: offer.manufacturerId as string | undefined,
     brand: (offer.brand ?? '') as string,
     categoryIds: (offer.categoryIds as string[]) ?? [],
@@ -89,8 +89,10 @@ export function transformOrganizationToVendor(org: Record<string, unknown>): Pub
     id: org.id as string,
     slug: org.slug as string,
     name: org.name as string,
-    type: mapBusinessTypeToVendorType(org.businessType as string),
-    status: mapOrgStatusToVendorStatus(org.status as string),
+    type:
+      (org.type as Vendor['type'] | undefined) ??
+      mapBusinessTypeToVendorType(org.businessType as string),
+    status: mapOrgStatusToVendorStatus(String(org.status).toUpperCase()),
     description: org.description as string,
     logoUrl: org.logoUrl as string | undefined,
     bannerUrl: org.bannerUrl as string | undefined,
@@ -133,6 +135,7 @@ function mapOrgStatusToVendorStatus(status: string): Vendor['status'] {
     case 'DRAFT':
     case 'PENDING_REVIEW':
       return 'pending_review';
+    case 'VERIFIED':
     case 'APPROVED':
     case 'ACTIVE':
       return 'approved';
@@ -153,7 +156,9 @@ export function transformOrganizationToVendorSummary(org: Record<string, unknown
     id: org.id as string,
     slug: org.slug as string,
     name: org.name as string,
-    type: mapBusinessTypeToVendorType(org.businessType as string),
+    type:
+      (org.type as Vendor['type'] | undefined) ??
+      mapBusinessTypeToVendorType(org.businessType as string),
     verified: (org.verified as boolean) ?? false,
     rating: (org.rating as number) ?? 0,
     city: org.city as string,
@@ -178,7 +183,7 @@ export function transformBackendOrderToOrder(
           {
             id: String(backendOrder.offerId),
             productId: String(backendOrder.offerId),
-            vendorId: '',
+            vendorId: String(backendOrder.organizationId ?? ''),
             title: String(snapshot.productName ?? 'Marketplace item'),
             sku: '',
             quantity,
@@ -199,7 +204,11 @@ export function transformBackendOrderToOrder(
     customerEmail: backendOrder.customerEmail as string,
     vendorIds,
     items,
-    status: (status === 'pending_payment' ? 'pending' : status) as Order['status'],
+    status: (status === 'pending_payment'
+      ? 'pending'
+      : status === 'expired'
+        ? 'cancelled'
+        : status) as Order['status'],
     shippingAddress: backendOrder.shippingAddress as Order['shippingAddress'],
     subtotal: (backendOrder.subtotal as Money | undefined) ?? money(backendOrder.subtotalMinor),
     shipping: (backendOrder.shipping as Money | undefined) ?? money(backendOrder.deliveryFeeMinor),

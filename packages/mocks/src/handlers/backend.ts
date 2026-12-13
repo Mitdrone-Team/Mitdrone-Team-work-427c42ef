@@ -129,8 +129,13 @@ export const orgReviewHandlers = [
     const orgs = getDb().vendors.filter((o) => o.status === 'pending_review');
     const start = (page - 1) * limit;
     return {
-      organizations: orgs.slice(start, start + limit),
-      meta: { page, limit, total: orgs.length, totalPages: Math.ceil(orgs.length / limit) },
+      data: orgs.slice(start, start + limit),
+      meta: {
+        page,
+        pageSize: limit,
+        total: orgs.length,
+        totalPages: Math.ceil(orgs.length / limit),
+      },
     };
   }),
 
@@ -152,8 +157,12 @@ export const catalogBackendHandlers = [
     const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
     const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 20));
     const mode = url.searchParams.get('mode') as 'SALE' | 'RENTAL' | null;
+    const vendorSlug = url.searchParams.get('vendorSlug');
+    const vendorId = vendorSlug
+      ? getDb().vendors.find((vendor) => vendor.slug === vendorSlug || vendor.id === vendorSlug)?.id
+      : undefined;
     const offers = getDb()
-      .products.filter((p) => p.status === 'active')
+      .products.filter((p) => p.status === 'active' && (!vendorSlug || p.vendorId === vendorId))
       .filter(
         (p) =>
           !mode ||
@@ -164,6 +173,7 @@ export const catalogBackendHandlers = [
         id: p.id,
         slug: p.slug,
         organizationId: p.vendorId,
+        vendorSlug: getDb().vendors.find((vendor) => vendor.id === p.vendorId)?.slug,
         productId: p.id,
         mode: p.listingType === 'rent' ? 'RENTAL' : 'SALE',
         amountMinor: String(Math.round(p.price.amount * 100)),

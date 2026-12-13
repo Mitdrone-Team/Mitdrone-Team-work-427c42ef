@@ -38,8 +38,6 @@ import { ExportMenu } from '@/components/common/export-menu';
 import { FilterBar } from '@/components/common/filter-bar';
 import { useUrlState } from '@/lib/url';
 
-
-
 const STATUSES: [VendorStatus, string][] = [
   ['pending_review', 'Pending review'],
   ['approved', 'Approved'],
@@ -151,11 +149,14 @@ export function VendorsTable({
           | {
               data?: unknown[];
               items?: unknown[];
+              organizations?: unknown[];
               meta?: { page?: number; pageSize?: number; total?: number; totalPages?: number };
             }
           | unknown[]
           | undefined;
-        const rowsRaw = Array.isArray(raw) ? raw : (raw?.data ?? raw?.items ?? []);
+        const rowsRaw = Array.isArray(raw)
+          ? raw
+          : (raw?.data ?? raw?.items ?? raw?.organizations ?? []);
         const rows = rowsRaw.map(normalizeOrg);
         const meta = !Array.isArray(raw) ? raw?.meta : undefined;
         return {
