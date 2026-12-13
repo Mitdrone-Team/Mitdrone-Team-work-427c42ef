@@ -10,7 +10,7 @@ Frontend-only drone marketplace monorepo. The marketplace, vendor dashboard and 
 
 ## Requirements and startup
 
-- Node.js 20.11 or newer
+- Node.js 22.12 or newer within the Node 22 release line
 - npm 10 or newer
 
 ```bash
