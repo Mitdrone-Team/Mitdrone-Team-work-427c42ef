@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ProductCard } from '@/components/product/product-card';
-import { NAV_ITEMS, contentHref } from '@/lib/nav-config';
+import { buildNavigation, contentHref } from '@/lib/nav-config';
 import { parseProductQuery, withParams } from '@/lib/query';
 import { rentalQuote } from '@/lib/rental';
 import { jsonLdString, productJsonLd, sanitizeDescription } from '@/lib/seo';
@@ -98,13 +98,14 @@ describe('URL query parsing', () => {
 });
 
 describe('navigation config', () => {
-  const links = NAV_ITEMS.flatMap((i) => [
+  const items = buildNavigation(seed.categories);
+  const links = items.flatMap((i) => [
     ...(i.href ? [i.href] : []),
     ...(i.columns ?? []).flatMap((c) => c.links.map((l) => l.href)),
     ...(i.featured ? [i.featured.href] : []),
   ]);
   it('contains the current top-level navigation items in order', () => {
-    expect(NAV_ITEMS.map((i) => i.label)).toEqual([
+    expect(items.map((i) => i.label)).toEqual([
       'Categories',
       'Drone',
       'Shop',
@@ -125,6 +126,24 @@ describe('navigation config', () => {
     const slugs = new Set(seed.categories.map((c) => c.slug));
     for (const href of links.filter((h) => h.startsWith('/categories/')))
       expect(slugs.has(href.replace('/categories/', '')), href).toBe(true);
+  });
+  it('links to accessory categories returned by the API using their stored slugs', () => {
+    const accessory = {
+      id: 'cat_new',
+      slug: 'custom-catalog-slug',
+      name: 'A new accessory',
+      group: 'accessories' as const,
+      description: '',
+      productCount: 0,
+    };
+    const navigation = buildNavigation([accessory]);
+    const menu = navigation.find(({ label }) => label === 'Accessories');
+    expect(menu?.columns?.flatMap(({ links }) => links)).toEqual([
+      { label: accessory.name, href: '/categories/custom-catalog-slug' },
+    ]);
+    expect(buildNavigation([]).find(({ label }) => label === 'Accessories')?.href).toBe(
+      '/accessories',
+    );
   });
   it('service links point at real service categories and content links at real pages', () => {
     const services = new Set(seed.serviceCategories.map((c) => c.slug));

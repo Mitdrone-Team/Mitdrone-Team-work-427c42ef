@@ -2,53 +2,18 @@ import { PRICE_RANGES, slugify } from '@mitdrone/utils';
 
 import { env } from './env';
 
-import type { ContentSection } from '@mitdrone/types';
+import type { Category, ContentSection } from '@mitdrone/types';
 import type { MegaMenuColumn, MegaMenuItem } from '@mitdrone/ui';
 
 /** /about, /learn, /trust-safety, /business, /support, /compliance */
 export const contentHref = (section: ContentSection, title: string): string =>
   `/${section === 'company' ? 'about' : section}/${slugify(title)}`;
 
-const cat = (name: string) => ({ label: name, href: `/categories/${slugify(name)}` });
-const search = (label: string, q: string) => ({
-  label,
-  href: `/products?q=${encodeURIComponent(q)}`,
-});
 const service = (name: string) => ({ label: name, href: `/services?category=${slugify(name)}` });
 const pages = (section: ContentSection, titles: string[]) =>
   titles.map((t) => ({ label: t, href: contentHref(section, t) }));
 const priceHref = (min: number, max?: number) =>
   `/products?minPrice=${min}${max ? `&maxPrice=${max}` : ''}`;
-
-const DRONES = [
-  'Consumer Drones',
-  'Enterprise Drones',
-  'Agricultural Drones',
-  'Mapping & Surveying Drones',
-  'Security & Surveillance Drones',
-  'Photography & Filmmaking Drones',
-  'Inspection Drones',
-  'Fixed-Wing Drones',
-  'VTOL Drones',
-  'Delivery Drones',
-  'FPV Drones',
-  'Used Drones',
-  'Refurbished Drones',
-];
-
-const INDUSTRIES = [
-  'Agriculture',
-  'Construction',
-  'Surveying & Mapping',
-  'Security',
-  'Oil & Gas',
-  'Mining',
-  'Real Estate',
-  'Film & Media',
-  'Infrastructure',
-  'Environmental Monitoring',
-  'Emergency Response',
-];
 
 const company = ['About Mitdrone', 'Our Mission', 'Contact Us', 'Careers', 'Partners'];
 const learn = [
@@ -88,38 +53,12 @@ const liveLinks = [
   ['Live Deals', 'live_deal'],
 ] as const;
 
-export const NAV_ITEMS: MegaMenuItem[] = [
+const NAV_ITEMS: MegaMenuItem[] = [
   {
     label: 'Categories',
     iconSrc: '/categories-grid-icon.png',
     categoryLayout: true,
     columns: [
-      {
-        title: 'Drones by Use',
-        links: [
-          'Photography & Videography',
-          'Agriculture',
-          'Surveying & Mapping',
-          'Construction',
-          'Security',
-          'Inspection',
-          'Delivery',
-          'FPV & Racing',
-        ].map((name) => search(name, name)),
-      },
-      {
-        title: 'Drones by Type',
-        links: ['Consumer', 'Professional', 'Enterprise', 'Fixed-Wing', 'VTOL', 'Multirotor'].map(
-          (name) => search(name, name),
-        ),
-      },
-      {
-        title: 'Drone Equipment',
-        links: ['Batteries', 'Propellers', 'Cameras', 'Controllers', 'Sensors'].map((name) =>
-          search(name, name),
-        ),
-      },
-      { title: 'By Industry', links: INDUSTRIES.map((name) => search(name, name)) },
       {
         title: 'By Purpose',
         links: [
@@ -135,7 +74,7 @@ export const NAV_ITEMS: MegaMenuItem[] = [
   },
   {
     label: 'Drone',
-    columns: [{ title: 'Drones', links: DRONES.map(cat) }],
+    href: '/products?kind=drone',
   },
   {
     label: 'Shop',
@@ -150,9 +89,6 @@ export const NAV_ITEMS: MegaMenuItem[] = [
           { label: 'Drone Equipment', href: '/products?kind=equipment' },
           { label: 'Spare Parts', href: '/products?kind=spare_part' },
           { label: 'Accessories', href: '/accessories' },
-          { label: 'Payloads', href: '/products?kind=payload' },
-          { label: 'Batteries & Chargers', href: '/categories/batteries-and-chargers' },
-          { label: 'Cameras & Sensors', href: '/categories/sensors' },
         ],
       },
       {
@@ -179,58 +115,7 @@ export const NAV_ITEMS: MegaMenuItem[] = [
   },
   {
     label: 'Accessories',
-    columns: [
-      {
-        title: 'Batteries & Power',
-        links: [
-          search('Drone Batteries', 'battery'),
-          search('Chargers', 'charg'),
-          search('Charging Hubs', 'hub'),
-          search('Power Stations', 'power station'),
-        ],
-      },
-      {
-        title: 'Flight Accessories',
-        links: [
-          cat('Propellers'),
-          cat('Controllers'),
-          cat('Landing Pads'),
-          cat('GPS/RTK Accessories'),
-        ],
-      },
-      {
-        title: 'Camera Accessories',
-        links: [
-          cat('ND Filters'),
-          search('Camera Protection', 'camera protection'),
-          cat('Gimbals & Mounts'),
-          search('Mounts', 'mount'),
-        ],
-      },
-      {
-        title: 'Storage & Protection',
-        links: [
-          cat('Drone Cases & Backpacks'),
-          search('Backpacks', 'backpack'),
-          search('Storage', 'storage'),
-          search('Protective Covers', 'cover'),
-        ],
-      },
-      {
-        title: 'Safety',
-        links: [cat('Landing Pads'), search('Warning Lights', 'light'), cat('Safety Equipment')],
-      },
-      {
-        title: 'Professional Equipment',
-        links: [
-          cat('RTK Systems'),
-          cat('Payloads'),
-          cat('Sensors'),
-          cat('Thermal Cameras'),
-          cat('Mapping Equipment'),
-        ],
-      },
-    ],
+    href: '/accessories',
     featured: {
       title: 'Shop Accessories',
       description: 'Batteries, filters, cases, RTK and more.',
@@ -352,17 +237,6 @@ export const NAV_ITEMS: MegaMenuItem[] = [
   {
     label: 'Rent',
     columns: [
-      {
-        title: 'Rent a Drone',
-        links: [
-          { label: 'Consumer Drones', href: '/rent?category=consumer-drones' },
-          { label: 'Enterprise Drones', href: '/rent?category=enterprise-drones' },
-          { label: 'Agriculture Drones', href: '/rent?category=agricultural-drones' },
-          { label: 'Mapping Drones', href: '/rent?category=mapping-and-surveying-drones' },
-          { label: 'Camera Drones', href: '/rent?category=photography-and-filmmaking-drones' },
-          { label: 'Security Drones', href: '/rent?category=security-and-surveillance-drones' },
-        ],
-      },
       {
         title: 'Rental Options',
         links: [
@@ -509,6 +383,52 @@ export const NAV_ITEMS: MegaMenuItem[] = [
     ],
   },
 ];
+
+const CATEGORY_GROUPS = [
+  { group: 'drones', title: 'Drones' },
+  { group: 'industry', title: 'By Industry' },
+  { group: 'accessories', title: 'Accessories' },
+  { group: 'equipment', title: 'Professional Equipment' },
+] satisfies { group: Category['group']; title: string }[];
+
+export function buildNavigation(categories: Category[]): MegaMenuItem[] {
+  const groups = CATEGORY_GROUPS.map(({ group, title }) => ({
+    group,
+    title,
+    links: categories
+      .filter((category) => category.group === group && category.slug !== 'uncategorized')
+      .map(({ name, slug }) => ({ label: name, href: `/categories/${encodeURIComponent(slug)}` })),
+  })).filter(({ links }) => links.length > 0);
+
+  const drone = groups.find(({ group }) => group === 'drones');
+  const accessories = groups.filter(
+    ({ group }) => group === 'accessories' || group === 'equipment',
+  );
+
+  return NAV_ITEMS.map((item) => {
+    switch (item.label) {
+      case 'Categories':
+        return { ...item, columns: [...groups, ...(item.columns ?? [])] };
+      case 'Drone':
+        return drone ? { ...item, href: undefined, columns: [drone] } : item;
+      case 'Accessories':
+        return accessories.length ? { ...item, href: undefined, columns: accessories } : item;
+      case 'Rent': {
+        const links = categories
+          .filter(({ group, slug }) => group === 'drones' && slug !== 'uncategorized')
+          .map(({ name, slug }) => ({
+            label: name,
+            href: `/rent?category=${encodeURIComponent(slug)}`,
+          }));
+        return links.length
+          ? { ...item, columns: [{ title: 'Rent a Drone', links }, ...(item.columns ?? [])] }
+          : item;
+      }
+      default:
+        return item;
+    }
+  });
+}
 
 export const FOOTER_COLUMNS: MegaMenuColumn[] = [
   {
