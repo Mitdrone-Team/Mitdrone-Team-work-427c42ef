@@ -238,6 +238,7 @@ export const backendEndpoints = (c: ApiClient) => ({
       query: {
         mode?: 'SALE' | 'RENTAL';
         vendorSlug?: string;
+        category?: string;
         page?: number;
         limit?: number;
       } = {},

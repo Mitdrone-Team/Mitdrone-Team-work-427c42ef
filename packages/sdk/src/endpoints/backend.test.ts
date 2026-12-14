@@ -358,7 +358,10 @@ describe('backend endpoints - inventory', () => {
 
 describe('backend endpoints - staff catalog', () => {
   it('POST staff create product', async () => {
-    await api.backend.staffCatalog.createProduct({ name: 'DJI Mavic 3' });
+    await api.backend.staffCatalog.createProduct({
+      name: 'DJI Mavic 3',
+      categoryId: 'cat_consumer-drones',
+    });
     expect(lastInit?.method).toBe('POST');
     expect(lastUrl).toBe(`${BASE}/admin/products`);
     const body = JSON.parse(String(lastInit?.body));

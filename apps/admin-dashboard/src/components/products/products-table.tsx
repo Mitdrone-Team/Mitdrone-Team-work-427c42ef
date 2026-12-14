@@ -11,6 +11,7 @@ import {
   useBackendOfferQueue,
   useBackendPutCheckoutTerms,
   useBackendReviewOffer,
+  useCategories,
   useDeleteProductAdmin,
   useFlagProduct,
 } from '@mitdrone/sdk';
@@ -49,12 +50,13 @@ import { CheckCircle2, Flag, MoreHorizontal, Trash2, X } from 'lucide-react';
 import Image from 'next/image';
 import { useMemo, useState } from 'react';
 
+import type { Product, ProductStatus } from '@mitdrone/types';
+import type { ColumnDef } from '@tanstack/react-table';
+
 import { ExportMenu } from '@/components/common/export-menu';
 import { FilterBar } from '@/components/common/filter-bar';
 import { useUrlState } from '@/lib/url';
 
-import type { Product, ProductStatus } from '@mitdrone/types';
-import type { ColumnDef } from '@tanstack/react-table';
 
 const STATUSES: [ProductStatus, string][] = [
   ['pending_review', 'Pending review'],
@@ -93,7 +95,11 @@ function normalizeAdminOffer(raw: unknown): AdminOfferRow {
   });
   const rawAmount = o.amountMinor ?? prod.amountMinor;
   let amount = Number(prod.price ?? 0);
-  if (typeof rawAmount === 'string' && rawAmount.trim() !== '' && !Number.isNaN(Number(rawAmount))) {
+  if (
+    typeof rawAmount === 'string' &&
+    rawAmount.trim() !== '' &&
+    !Number.isNaN(Number(rawAmount))
+  ) {
     amount = Number(rawAmount) / 100;
   } else if (typeof rawAmount === 'number') {
     amount = rawAmount / 100;
@@ -113,7 +119,10 @@ function normalizeAdminOffer(raw: unknown): AdminOfferRow {
     brand: String(prod.brand ?? ''),
     categoryIds: [],
     images,
-    price: { amount, currency: String(o.currency ?? prod.currency ?? 'NGN') as 'NGN' | 'USD' | 'GBP' | 'EUR' },
+    price: {
+      amount,
+      currency: String(o.currency ?? prod.currency ?? 'NGN') as 'NGN' | 'USD' | 'GBP' | 'EUR',
+    },
     compareAtPrice: undefined,
     rental: undefined,
     variants: [],
@@ -140,6 +149,8 @@ function CreateProductButton() {
   const create = useBackendCreateProduct();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const categories = useCategories();
   return (
     <>
       <Button variant="outline" onClick={() => setOpen(true)}>
@@ -149,11 +160,31 @@ function CreateProductButton() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Create catalog product</DialogTitle>
-            <DialogDescription>Creates a base product record by name.</DialogDescription>
+            <DialogDescription>Vendors can list offers for this catalog product.</DialogDescription>
           </DialogHeader>
           <div className="space-y-1.5">
             <Label htmlFor="new-product-name">Product name</Label>
             <Input id="new-product-name" value={name} onChange={(e) => setName(e.target.value)} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="new-product-category">Category</Label>
+            <Select value={categoryId} onValueChange={setCategoryId}>
+              <SelectTrigger id="new-product-category">
+                <SelectValue
+                  placeholder={categories.isPending ? 'Loading categories…' : 'Select a category'}
+                />
+              </SelectTrigger>
+              <SelectContent>
+                {categories.data
+                  ?.filter((category) => category.slug !== 'uncategorized')
+                  .map((category) => (
+                    <SelectItem key={category.id} value={category.id}>
+                      {category.name}
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
+            {categories.isError && <p role="alert">Could not load categories.</p>}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)}>
@@ -161,13 +192,14 @@ function CreateProductButton() {
             </Button>
             <Button
               loading={create.isPending}
-              disabled={!name}
+              disabled={!name.trim() || !categoryId}
               onClick={async () => {
                 try {
-                  await create.mutateAsync({ name });
+                  await create.mutateAsync({ name: name.trim(), categoryId });
                   toast.success('Product created');
                   setOpen(false);
                   setName('');
+                  setCategoryId('');
                 } catch (e) {
                   toast.error(getErrorMessage(e));
                 }
@@ -182,7 +214,15 @@ function CreateProductButton() {
   );
 }
 
-function CheckoutTermsDialog({ offer, open, onOpenChange }: { offer: AdminOfferRow; open: boolean; onOpenChange: (o: boolean) => void }) {
+function CheckoutTermsDialog({
+  offer,
+  open,
+  onOpenChange,
+}: {
+  offer: AdminOfferRow;
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+}) {
   const existing = useBackendGetCheckoutTerms(open ? offer.id : undefined);
   const save = useBackendPutCheckoutTerms(offer.id);
   const [enabled, setEnabled] = useState('true');
@@ -219,7 +259,10 @@ function CheckoutTermsDialog({ offer, open, onOpenChange }: { offer: AdminOfferR
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="ct-rounding">Tax rounding</Label>
-                <Select value={taxRounding} onValueChange={(v) => setTaxRounding(v as typeof taxRounding)}>
+                <Select
+                  value={taxRounding}
+                  onValueChange={(v) => setTaxRounding(v as typeof taxRounding)}
+                >
                   <SelectTrigger id="ct-rounding">
                     <SelectValue />
                   </SelectTrigger>
@@ -232,24 +275,48 @@ function CheckoutTermsDialog({ offer, open, onOpenChange }: { offer: AdminOfferR
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="ct-tax">Tax basis points</Label>
-                <Input id="ct-tax" inputMode="numeric" value={taxBps} onChange={(e) => setTaxBps(e.target.value.replace(/\D/g, ''))} />
+                <Input
+                  id="ct-tax"
+                  inputMode="numeric"
+                  value={taxBps}
+                  onChange={(e) => setTaxBps(e.target.value.replace(/\D/g, ''))}
+                />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="ct-expected">Expected version</Label>
-                <Input id="ct-expected" inputMode="numeric" value={expectedVersion} onChange={(e) => setExpectedVersion(e.target.value.replace(/\D/g, ''))} />
+                <Input
+                  id="ct-expected"
+                  inputMode="numeric"
+                  value={expectedVersion}
+                  onChange={(e) => setExpectedVersion(e.target.value.replace(/\D/g, ''))}
+                />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="ct-delivery">Delivery fee (minor)</Label>
-                <Input id="ct-delivery" inputMode="numeric" value={deliveryFee} onChange={(e) => setDeliveryFee(e.target.value.replace(/\D/g, ''))} />
+                <Input
+                  id="ct-delivery"
+                  inputMode="numeric"
+                  value={deliveryFee}
+                  onChange={(e) => setDeliveryFee(e.target.value.replace(/\D/g, ''))}
+                />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="ct-deposit">Deposit (minor)</Label>
-                <Input id="ct-deposit" inputMode="numeric" value={deposit} onChange={(e) => setDeposit(e.target.value.replace(/\D/g, ''))} />
+                <Input
+                  id="ct-deposit"
+                  inputMode="numeric"
+                  value={deposit}
+                  onChange={(e) => setDeposit(e.target.value.replace(/\D/g, ''))}
+                />
               </div>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="ct-ref">Approval reference</Label>
-              <Input id="ct-ref" value={approvalRef} onChange={(e) => setApprovalRef(e.target.value)} />
+              <Input
+                id="ct-ref"
+                value={approvalRef}
+                onChange={(e) => setApprovalRef(e.target.value)}
+              />
             </div>
           </div>
         )}
@@ -296,7 +363,11 @@ function AdminOfferActions({ offer }: { offer: AdminOfferRow }) {
     try {
       await review.mutateAsync({
         id: offer.id,
-        body: { expectedVersion: offer.version, reason: decision === 'REJECT' ? reason : '', decision },
+        body: {
+          expectedVersion: offer.version,
+          reason: decision === 'REJECT' ? reason : '',
+          decision,
+        },
       });
       toast.success(decision === 'APPROVE' ? 'Offer approved' : 'Offer rejected');
       setReject(false);
@@ -377,7 +448,10 @@ export function ProductsTable({
   const backendQueue = useBackendOfferQueue();
   const mockList = useAdminProducts({ page: url.page, pageSize: 10, ...filters });
   const rawBackend = backendQueue.data as
-    | { data?: unknown[]; meta?: { page: number; pageSize: number; total: number; totalPages: number } }
+    | {
+        data?: unknown[];
+        meta?: { page: number; pageSize: number; total: number; totalPages: number };
+      }
     | undefined;
   const list = useBackend
     ? {
@@ -576,14 +650,18 @@ export function ProductsTable({
             <Button
               size="sm"
               variant="outline"
-              onClick={() => setPending({ kind: 'approve', products: rows as Product[], done: clear })}
+              onClick={() =>
+                setPending({ kind: 'approve', products: rows as Product[], done: clear })
+              }
             >
               <CheckCircle2 /> Approve
             </Button>
             <Button
               size="sm"
               variant="destructive"
-              onClick={() => setPending({ kind: 'delete', products: rows as Product[], done: clear })}
+              onClick={() =>
+                setPending({ kind: 'delete', products: rows as Product[], done: clear })
+              }
             >
               <Trash2 /> Delete
             </Button>
@@ -615,7 +693,12 @@ export function ProductsTable({
           if (pending?.kind !== 'approve') return;
           if (useBackend) {
             const r = await Promise.allSettled(
-              pending.products.map((p) => review.mutateAsync({ id: p.id, body: { expectedVersion: 1, reason: '', decision: 'APPROVE' } })),
+              pending.products.map((p) =>
+                review.mutateAsync({
+                  id: p.id,
+                  body: { expectedVersion: 1, reason: '', decision: 'APPROVE' },
+                }),
+              ),
             );
             toast.success(`${r.filter((x) => x.status === 'fulfilled').length} approved`);
             pending.done?.();

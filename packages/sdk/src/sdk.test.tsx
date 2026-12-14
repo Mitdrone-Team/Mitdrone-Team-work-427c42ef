@@ -81,6 +81,32 @@ describe('client', () => {
     expect(page.data[0]!.price.amount).toBeGreaterThanOrEqual(page.data[1]!.price.amount);
   });
 
+  it('filters offers by category slug and reads the category from the backend product', async () => {
+    server.use(
+      http.get(`${BASE}/catalog/offers`, ({ request }) => {
+        expect(new URL(request.url).searchParams.get('category')).toBe('thermal-cameras');
+        return HttpResponse.json({
+          data: [
+            {
+              id: 'offer-1',
+              mode: 'SALE',
+              product: {
+                name: 'Thermal camera',
+                categoryId: 'cat_thermal-cameras',
+                category: { group: 'equipment' },
+              },
+            },
+          ],
+          pagination: { page: 1, limit: 20, hasMore: false },
+        });
+      }),
+    );
+    const result = await api.catalog.products({ category: 'thermal-cameras' });
+    expect(result.data).toMatchObject([
+      { id: 'offer-1', kind: 'equipment', categoryIds: ['cat_thermal-cameras'] },
+    ]);
+  });
+
   it('maps API errors to ApiClientError with field errors', async () => {
     const onError = vi.fn();
     configureApiClient({ onError });

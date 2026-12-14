@@ -158,11 +158,18 @@ export const catalogBackendHandlers = [
     const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 20));
     const mode = url.searchParams.get('mode') as 'SALE' | 'RENTAL' | null;
     const vendorSlug = url.searchParams.get('vendorSlug');
+    const category = url.searchParams.get('category');
+    const categoryId = getDb().categories.find((c) => c.slug === category || c.id === category)?.id;
     const vendorId = vendorSlug
       ? getDb().vendors.find((vendor) => vendor.slug === vendorSlug || vendor.id === vendorSlug)?.id
       : undefined;
     const offers = getDb()
-      .products.filter((p) => p.status === 'active' && (!vendorSlug || p.vendorId === vendorId))
+      .products.filter(
+        (p) =>
+          p.status === 'active' &&
+          (!vendorSlug || p.vendorId === vendorId) &&
+          (!category || (categoryId !== undefined && p.categoryIds.includes(categoryId))),
+      )
       .filter(
         (p) =>
           !mode ||
@@ -221,6 +228,7 @@ export const catalogBackendHandlers = [
       name: p.title,
       title: p.title,
       slug: p.slug,
+      category: getDb().categories.find((category) => category.id === p.categoryIds[0]),
     }));
     const start = (page - 1) * limit;
     return {

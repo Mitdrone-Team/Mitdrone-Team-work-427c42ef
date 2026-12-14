@@ -16,7 +16,17 @@ export function transformOfferToProduct(offer: Record<string, unknown>): Product
   const mode = offer.mode as 'SALE' | 'RENTAL';
   const listingType = mode === 'SALE' ? 'sale' : 'rent';
   const amountMinor = offer.amountMinor as string | null | undefined;
-  const product = offer.product as { name?: string; slug?: string } | undefined;
+  const product = offer.product as
+    | {
+        name?: string;
+        slug?: string;
+        categoryId?: string;
+        category?: { group: string };
+      }
+    | undefined;
+  const group = product?.category?.group;
+  const kind =
+    group === 'accessories' ? 'accessory' : group === 'equipment' ? 'equipment' : 'drone';
   const currency = (offer.currency as string) ?? 'NGN';
   const price: Money = {
     amount: amountMinor ? Number(amountMinor) / (product ? 1 : 100) : 0,
@@ -29,14 +39,16 @@ export function transformOfferToProduct(offer: Record<string, unknown>): Product
     title: (offer.title ?? product?.name ?? 'Marketplace item') as string,
     description: (offer.description ?? '') as string,
     shortDescription: (offer.shortDescription ?? '') as string,
-    kind: (offer.kind as Product['kind']) ?? 'drone',
+    kind: (offer.kind as Product['kind']) ?? kind,
     listingType,
     condition: (offer.condition as Product['condition']) ?? 'new',
     status: mapOfferStatusToProductStatus(offer.status as string),
     vendorId: (offer.organizationId ?? offer.vendorSlug ?? '') as string,
     manufacturerId: offer.manufacturerId as string | undefined,
     brand: (offer.brand ?? '') as string,
-    categoryIds: (offer.categoryIds as string[]) ?? [],
+    categoryIds: product?.categoryId
+      ? [product.categoryId]
+      : ((offer.categoryIds as string[]) ?? []),
     images: (offer.images as Product['images']) ?? [],
     price,
     compareAtPrice: offer.compareAtPrice as Product['compareAtPrice'],
