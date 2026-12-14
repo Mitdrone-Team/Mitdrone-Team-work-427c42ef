@@ -525,7 +525,9 @@ function OfferPhotos({ offerId }: { offerId: string }) {
 }
 
 /** Defensively extracts catalog products from an undocumented catalog-products response. */
-function extractCatalogProducts(response: unknown): { id: string; name: string }[] {
+function extractCatalogProducts(
+  response: unknown,
+): { id: string; name: string; categoryName?: string }[] {
   const record = (response ?? {}) as Record<string, unknown>;
   const list: unknown[] = Array.isArray(response)
     ? response
@@ -536,7 +538,7 @@ function extractCatalogProducts(response: unknown): { id: string; name: string }
         : Array.isArray(record.items)
           ? (record.items as unknown[])
           : [];
-  const out: { id: string; name: string }[] = [];
+  const out: { id: string; name: string; categoryName?: string }[] = [];
   for (const item of list) {
     if (typeof item !== 'object' || item === null) continue;
     const r = item as Record<string, unknown>;
@@ -548,7 +550,9 @@ function extractCatalogProducts(response: unknown): { id: string; name: string }
         : typeof r.title === 'string' && r.title
           ? r.title
           : id;
-    out.push({ id, name });
+    const category = r.category as { name?: unknown } | undefined;
+    const categoryName = typeof category?.name === 'string' ? category.name : undefined;
+    out.push({ id, name, categoryName });
   }
   return out;
 }
@@ -586,7 +590,7 @@ function OfferFormDialog({
   const catalogProducts = extractCatalogProducts(catalog.data);
   const productOptions =
     offer?.productId && !catalogProducts.some((p) => p.id === offer.productId)
-      ? [{ id: offer.productId, name: offer.title }, ...catalogProducts]
+      ? [{ id: offer.productId, name: offer.title, categoryName: undefined }, ...catalogProducts]
       : catalogProducts;
 
   const busy = createOffer.isPending || updateOffer.isPending;
@@ -665,7 +669,7 @@ function OfferFormDialog({
                 ) : productOptions.length > 0 ? (
                   productOptions.map((p) => (
                     <SelectItem key={p.id} value={p.id}>
-                      {p.name}
+                      {p.categoryName ? `${p.name} (${p.categoryName})` : p.name}
                     </SelectItem>
                   ))
                 ) : (

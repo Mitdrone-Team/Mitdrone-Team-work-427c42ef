@@ -121,11 +121,16 @@ export const publicEndpoints = (c: ApiClient) => {
         const page = query.page ?? 1;
         const limit = query.pageSize ?? 20;
 
+        const filters = {
+          mode,
+          vendorSlug: query.vendor,
+          category: query.category,
+        } as const;
+
         // Check if we have any client-side filters that would change the count
         const hasClientFilters =
           query.kind ||
           query.status ||
-          query.category ||
           query.condition ||
           query.minPrice !== undefined ||
           query.maxPrice !== undefined ||
@@ -139,10 +144,7 @@ export const publicEndpoints = (c: ApiClient) => {
 
         // If no client-side filters, we can trust the backend's total for pagination
         if (!hasClientFilters) {
-          const response = await be.catalog.offers(
-            { mode, page, limit, ...(query.vendor ? { vendorSlug: query.vendor } : {}) },
-            options,
-          );
+          const response = await be.catalog.offers({ ...filters, page, limit }, options);
           const paginated = transformBackendPagination<Record<string, unknown>>(
             response as Record<string, unknown>,
             limit,
@@ -153,10 +155,7 @@ export const publicEndpoints = (c: ApiClient) => {
 
         // With client-side filters, we need to fetch all data to filter correctly
         const offers = await fetchAllPages((p) =>
-          be.catalog.offers(
-            { mode, page: p, limit: 100, ...(query.vendor ? { vendorSlug: query.vendor } : {}) },
-            options,
-          ),
+          be.catalog.offers({ ...filters, page: p, limit: 100 }, options),
         );
 
         // Transform offers to products
@@ -169,9 +168,6 @@ export const publicEndpoints = (c: ApiClient) => {
         }
         if (query.status) {
           data = data.filter((p) => p.status === query.status);
-        }
-        if (query.category) {
-          data = data.filter((p) => p.categoryIds.includes(query.category!));
         }
         if (query.condition) {
           data = data.filter((p) => p.condition === query.condition);

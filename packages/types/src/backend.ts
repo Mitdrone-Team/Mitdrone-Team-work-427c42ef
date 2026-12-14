@@ -240,6 +240,7 @@ export type VersionDto = z.infer<typeof VersionDtoSchema>;
 
 export const CreateProductDtoSchema = z.object({
   name: z.string(),
+  categoryId: z.string().min(1).max(180),
 });
 export type CreateProductDto = z.infer<typeof CreateProductDtoSchema>;
 
