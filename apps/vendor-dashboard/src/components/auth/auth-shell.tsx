@@ -49,7 +49,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
       <aside className="bg-primary text-primary-foreground hidden w-[45%] flex-col justify-center gap-8 p-12 lg:flex">
         <div className="bg-card shadow-pop inline-flex w-fit rounded-2xl p-6">
           <Image
-            src="/MT Logo.png"
+            src="/seller/MT Logo.png"
             alt="Mitdrone"
             width={160}
             height={160}

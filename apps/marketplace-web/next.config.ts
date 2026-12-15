@@ -3,6 +3,14 @@ import type { NextConfig } from 'next';
 const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  async rewrites() {
+    return [
+      {
+        source: '/seller/:path*',
+        destination: 'http://127.0.0.1:3001/seller/:path*',
+      },
+    ];
+  },
   images: {
     remotePatterns: [
       {

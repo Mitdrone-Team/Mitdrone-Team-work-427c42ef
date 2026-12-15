@@ -13,6 +13,7 @@
       "outputs": [".next/**", "!.next/cache/**", "dist/**"],
       "env": [
         "NEXT_PUBLIC_API_URL",
+        "NEXT_PUBLIC_APP_URL",
         "NEXT_PUBLIC_ENABLE_MOCKS",
         "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY",
         "NEXT_PUBLIC_PAYSTACK_ENABLED",

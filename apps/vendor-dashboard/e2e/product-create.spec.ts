@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('approved vendor submits a product for review', async ({ page }) => {
-  await page.goto('/login');
+  await page.goto('/seller/login');
   await page.getByLabel('Email').fill('vendor@mitdrone.test');
   await page.getByLabel('Password', { exact: true }).fill('Password123!');
   await page.getByRole('button', { name: 'Sign in' }).click();
@@ -9,7 +9,7 @@ test('approved vendor submits a product for review', async ({ page }) => {
   await expect(page.getByRole('heading', { name: /Welcome back/ })).toBeVisible();
   await expect(page.getByText('Sign in to continue')).toHaveCount(0);
 
-  await page.goto('/products/new', { waitUntil: 'domcontentloaded' });
+  await page.goto('/seller/products/new', { waitUntil: 'domcontentloaded' });
   await expect(page.getByText(/Platform commission: 8%/)).toBeVisible();
   await page.getByLabel('Title').fill('Playwright Survey Drone');
   await page
