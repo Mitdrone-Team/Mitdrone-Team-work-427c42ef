@@ -1,8 +1,7 @@
 'use client';
 
-import { useCategories } from '@mitdrone/sdk';
+import { useCategories, useVendors } from '@mitdrone/sdk';
 import { MegaMenu, MobileNav, ThemeToggle } from '@mitdrone/ui';
-
 
 import { AccountMenu } from './account-menu';
 import { CartSheet } from './cart-sheet';
@@ -14,7 +13,8 @@ import { buildNavigation } from '@/lib/nav-config';
 
 export function SiteHeader() {
   const { data: categories = [] } = useCategories();
-  const items = buildNavigation(categories);
+  const { data: vendors } = useVendors({ pageSize: 8 });
+  const items = buildNavigation(categories, vendors?.data);
   return (
     <header className="bg-background/95 supports-[backdrop-filter]:bg-background/80 sticky top-0 z-40 border-b backdrop-blur">
       <div className="bg-primary text-primary-foreground px-4 py-1.5 text-center text-xs font-medium">
