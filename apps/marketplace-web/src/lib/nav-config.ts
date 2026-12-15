@@ -1,7 +1,5 @@
 import { PRICE_RANGES, slugify } from '@mitdrone/utils';
 
-import { env } from './env';
-
 import type { Category, ContentSection, Vendor } from '@mitdrone/types';
 import type { MegaMenuColumn, MegaMenuItem } from '@mitdrone/ui';
 
@@ -262,7 +260,7 @@ const NAV_ITEMS: MegaMenuItem[] = [
     featured: {
       title: 'List Your Drone',
       description: 'Reach verified buyers and get paid securely.',
-      href: `${env.NEXT_PUBLIC_VENDOR_URL}/register`,
+      href: '/seller/register',
       cta: 'List Your Drone',
     },
   },

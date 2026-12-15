@@ -15,7 +15,7 @@
   "scripts": {
     "dev": "turbo run dev --parallel",
     "build": "turbo run build",
-    "start": "npm exec --workspace=@mitdrone/marketplace-web -- next start --hostname 0.0.0.0",
+    "start": "node scripts/start-storefront.mjs",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",

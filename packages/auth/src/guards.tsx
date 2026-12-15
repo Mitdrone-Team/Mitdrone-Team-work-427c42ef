@@ -1,7 +1,7 @@
 'use client';
 
 import { ADMIN_ROLES, VENDOR_ROLES, type Role } from '@mitdrone/types';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, type ComponentType, type ReactNode } from 'react';
 
 import { safeNextPath } from './roles';
@@ -49,13 +49,14 @@ export function RequireAuth({
 }: RequireAuthProps) {
   const { status, user } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
     if (status === 'unauthenticated') {
-      const next = `${window.location.pathname}${window.location.search}`;
+      const next = `${pathname}${window.location.search}`;
       router.replace(`${loginPath}?next=${encodeURIComponent(next)}`);
     }
-  }, [status, loginPath, router]);
+  }, [status, loginPath, pathname, router]);
 
   if (status !== 'authenticated' || !user) return <>{fallback}</>;
   if (roles && !roles.includes(user.role)) return <>{forbidden ?? <Forbidden />}</>;

@@ -31,8 +31,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
-import { env } from '@/lib/env';
-
 export function AccountMenu() {
   const { status, user, logout } = useAuth();
   const router = useRouter();
@@ -115,7 +113,7 @@ export function AccountMenu() {
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
               <a
-                href={`${env.NEXT_PUBLIC_VENDOR_URL}/login`}
+                href="/seller/login"
                 className="dark:text-muted-foreground dark:focus:bg-accent dark:focus:text-foreground h-10 rounded-md px-2.5 text-[15px] text-[#777] focus:bg-[#f3f3f3] focus:text-[#171717]"
               >
                 <Store /> Seller Log in

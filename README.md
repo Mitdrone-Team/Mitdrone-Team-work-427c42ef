@@ -22,6 +22,10 @@ npm run dev
 
 Each app has a `.env.example`. Copy the relevant file to that app's `.env.local` when changing settings. Defaults enable mocks and use the local API URL `http://localhost:4000/api/v1`; no backend is needed for the demo.
 
+## Public storefront URL
+
+Run `npm run build` and `npm start` on the storefront service. The start command serves the marketplace and Seller Hub on the same public origin. Seller pages and assets are routed under `/seller`, with the Seller Hub listening privately on port 3001. Set `NEXT_PUBLIC_APP_URL` to the public storefront origin and let the marketplace listen on Railway's `PORT`.
+
 ## Demo accounts
 
 All seeded accounts use `Password123!`.

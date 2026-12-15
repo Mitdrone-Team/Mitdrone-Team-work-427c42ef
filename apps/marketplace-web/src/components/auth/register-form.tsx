@@ -17,8 +17,6 @@ import { useForm, type Resolver } from 'react-hook-form';
 import type { z } from 'zod';
 
 import { RootError, TextField } from '@/components/forms/fields';
-import { env } from '@/lib/env';
-
 
 type Input = z.input<typeof registerSchema>;
 
@@ -285,10 +283,7 @@ export function RegisterForm() {
             Sign in
           </Link>
         ) : (
-          <a
-            href={`${env.NEXT_PUBLIC_VENDOR_URL}/login`}
-            className="text-primary font-medium hover:underline"
-          >
+          <a href="/seller/login" className="text-primary font-medium hover:underline">
             Sign in
           </a>
         )}

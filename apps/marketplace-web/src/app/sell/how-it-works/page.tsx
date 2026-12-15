@@ -4,8 +4,6 @@ import { SELLING_STEPS } from '@mitdrone/utils';
 import type { Metadata } from 'next';
 
 import { Breadcrumbs } from '@/components/layout/breadcrumbs';
-import { env } from '@/lib/env';
-
 
 export const metadata: Metadata = {
   title: 'How selling works',
@@ -51,7 +49,7 @@ export default function HowItWorksPage() {
         ))}
       </ol>
       <Button asChild size="lg">
-        <a href={`${env.NEXT_PUBLIC_VENDOR_URL}/register`}>List Your Drone</a>
+        <a href="/seller/register">List Your Drone</a>
       </Button>
     </div>
   );
