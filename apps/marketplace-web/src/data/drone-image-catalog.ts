@@ -205,6 +205,51 @@ export const productImageCatalog: Record<string, ProductImageSet> = {
     primary: '/images/Drone Equipment/images (1).jpg',
     gallery: ['/images/Drone Equipment/images (1).jpg'],
   },
+  // ---- Remaining products (Cloudinary fallback replaced with local images) ----
+  'zenmuse-thermal-payload-h20t': {
+    primary: '/images/drone image/power source.png',
+    gallery: ['/images/drone image/power source.png'],
+  },
+  'gimbal-camera-module-spare': {
+    primary: '/images/drone image/video drone.jpg',
+    gallery: ['/images/drone image/video drone.jpg'],
+  },
+  'rental-dji-mavic-3-enterprise': {
+    primary: '/images/drone image/black 1.jpg',
+    gallery: ['/images/drone image/black 1.jpg'],
+  },
+  'rental-dji-mini-4-pro': {
+    primary: '/images/drone image/white 1.jpg',
+    gallery: ['/images/drone image/white 1.jpg'],
+  },
+  'rental-dji-air-3': {
+    primary: '/images/drone image/skyblue 1.jpg',
+    gallery: ['/images/drone image/skyblue 1.jpg'],
+  },
+  'rental-dji-agras-t25-per-day': {
+    primary: '/images/drone image/camo 1.jpg',
+    gallery: ['/images/drone image/camo 1.jpg'],
+  },
+  'dji-mini-3-pro-new-listing': {
+    primary: '/images/drone image/blue 1.png',
+    gallery: ['/images/drone image/blue 1.png'],
+  },
+  'mavic-3-pro-unverified-too-good-to-be-true': {
+    primary: '/images/drone image/black 1.jpg',
+    gallery: ['/images/drone image/black 1.jpg'],
+  },
+  'dji-mavic-2-pro-used': {
+    primary: '/images/drone image/drone.jpg',
+    gallery: ['/images/drone image/drone.jpg'],
+  },
+  'dji-phantom-4-pro-v2-refurbished': {
+    primary: '/images/drone image/drone full.jpg',
+    gallery: ['/images/drone image/drone full.jpg'],
+  },
+  'dji-mini-3-used-like-new': {
+    primary: '/images/drone image/white 1.jpg',
+    gallery: ['/images/drone image/white 1.jpg'],
+  },
 };
 
 import type { ProductImage } from '@mitdrone/types';
@@ -228,10 +273,10 @@ export function getProductImages({ slug, fallback }: { slug: string; fallback: P
     };
   }
   return {
-    primary: fallback[0]?.url ?? '',
-    gallery: fallback.map((image) => ({
-      url: image.url,
-      alt: image.alt,
+    primary: `/placeholders/drone-${((fallback.length ?? 0) % 3) + 1}.svg`,
+    gallery: fallback.map((_, idx) => ({
+      url: `/placeholders/drone-${(idx % 3) + 1}.svg`,
+      alt: `Alternate view ${idx + 1}`,
     })),
   };
 }
