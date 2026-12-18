@@ -7,8 +7,8 @@ const cld = cloudName ? new Cloudinary({ cloud: { cloudName } }) : null;
 
 export function toCloudinaryUrl(publicId: string, width?: number): string {
   if (!cld) {
-    // Fallback when Cloudinary is not configured
-    return publicId;
+    // Cloudinary not configured → serve a local placeholder instead of a raw public ID
+    return '/placeholders/drone-1.svg';
   }
 
   const img = cld.image(publicId).format('auto').quality('auto');
