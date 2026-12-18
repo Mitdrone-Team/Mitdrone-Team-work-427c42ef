@@ -141,9 +141,10 @@ describe('navigation config', () => {
     expect(menu?.columns?.flatMap(({ links }) => links)).toEqual([
       { label: accessory.name, href: '/categories/custom-catalog-slug' },
     ]);
-    expect(buildNavigation([]).find(({ label }) => label === 'Accessories')?.href).toBe(
-      '/accessories',
-    );
+    expect(buildNavigation([]).find(({ label }) => label === 'Accessories')?.columns).toEqual([
+      { title: 'Accessories', links: expect.any(Array) },
+      { title: 'Professional Equipment', links: expect.any(Array) },
+    ]);
   });
   it('builds vendor storefront links from the public vendor response', () => {
     const items = buildNavigation([], [{ name: 'Example Store', slug: 'registered-store' }]);
