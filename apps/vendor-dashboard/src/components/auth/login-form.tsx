@@ -18,9 +18,8 @@ export function LoginForm() {
   });
   return (
     <>
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Sign in to your store</h1>
-        <p className="text-muted-foreground text-sm">Manage products, orders and payouts.</p>
+      <div className="space-y-1 pb-4">
+        <h1 className="text-2xl font-semibold tracking-tight">Welcome back</h1>
       </div>
       <Form {...form}>
         <form

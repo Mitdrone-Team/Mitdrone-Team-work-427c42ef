@@ -409,25 +409,6 @@ export const FOOTER_COLUMNS: MegaMenuColumn[] = [
       { label: 'Vendors', href: '/vendors' },
     ],
   },
-  {
-    title: 'Services',
-    links: [
-      { label: 'Find a Service', href: '/services/find' },
-      { label: 'Post a Project', href: '/services/post-project' },
-      { label: 'Drone Operators', href: '/services/providers' },
-      { label: 'Mitdrone Live', href: '/live' },
-    ],
-  },
-  {
-    title: 'Sell',
-    links: [
-      { label: 'Sell a Drone', href: '/sell?type=drone' },
-      { label: 'Become a Seller', href: '/sell?type=seller' },
-      { label: 'How Selling Works', href: '/sell/how-it-works' },
-      { label: 'Referral & Earn', href: '/referral' },
-    ],
-  },
-  { title: 'Trust & Safety', links: pages('trust-safety', trust.slice(0, 5)) },
   { title: 'Support', links: pages('support', support.slice(0, 5)) },
   {
     title: 'Company',
