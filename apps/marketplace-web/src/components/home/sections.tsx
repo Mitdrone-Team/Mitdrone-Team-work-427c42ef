@@ -4,23 +4,19 @@ import { Badge, Button } from '@mitdrone/ui';
 import { formatDateTime, formatMoney } from '@mitdrone/utils';
 import {
   BadgeCheck,
-  CalendarClock,
   ClipboardList,
   CreditCard,
   MapPin,
   PlayCircle,
   Search,
   ShieldCheck,
-  ShoppingBag,
-  Store,
   Truck,
-  Wrench,
 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useState } from 'react';
 
-import type { Category, LiveSession, Manufacturer, Product, ServiceListing } from '@mitdrone/types';
+import type { LiveSession, Manufacturer, Product, ServiceListing } from '@mitdrone/types';
 import type { ReactNode } from 'react';
 
 import { HeroSlideshow } from '@/components/home/hero-slideshow';
@@ -57,11 +53,7 @@ export const Section = ({ children, className }: { children: ReactNode; classNam
   <section className={`container py-10 ${className ?? ''}`}>{children}</section>
 );
 
-export function Hero({
-  backendHealth,
-}: {
-  backendHealth?: { status?: string; service?: string } | undefined;
-}) {
+export function Hero() {
   return (
     <section className="marketplace-hero relative overflow-hidden border-b">
       <div className="absolute inset-0" aria-hidden="true">
@@ -73,18 +65,6 @@ export function Hero({
       />
       <div className="container relative z-10 py-10 sm:py-14 lg:py-16">
         <div className="relative z-10 max-w-2xl space-y-6">
-          <Badge className="marketplace-hero-badge gap-1.5 rounded-full px-3 py-1">
-            <ShieldCheck className="size-3.5" aria-hidden="true" /> Verified sellers · Buyer
-            protection
-          </Badge>
-          {backendHealth ? (
-            <Badge
-              variant={backendHealth.status === 'ok' ? 'default' : 'destructive'}
-              className="marketplace-hero-badge gap-1.5 rounded-full px-3 py-1"
-            >
-              {backendHealth.service} backend · {backendHealth.status}
-            </Badge>
-          ) : null}
           <div className="space-y-4">
             <h1 className="max-w-2xl text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-6xl">
               Find the right drone for{' '}
@@ -94,74 +74,9 @@ export function Hero({
               Shop drones, equipment and services for mapping, agriculture, inspection and more.
             </p>
           </div>
-          <div className="flex flex-wrap gap-x-5 gap-y-2 pt-1 text-xs font-medium text-white/80 sm:text-sm">
-            <span className="inline-flex items-center gap-1.5">
-              <BadgeCheck className="size-4 text-white" aria-hidden="true" /> Verified sellers
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck className="size-4 text-white" aria-hidden="true" /> Buyer protection
-            </span>
-          </div>
         </div>
       </div>
     </section>
-  );
-}
-
-const ENTRIES = [
-  {
-    title: 'Buy drones',
-    text: 'New, used and refurbished drones from verified sellers.',
-    href: '/products?kind=drone',
-    icon: ShoppingBag,
-    cta: 'Shop drones',
-  },
-  {
-    title: 'Sell drones',
-    text: 'List your drone or equipment and reach verified buyers.',
-    href: '/sell',
-    icon: Store,
-    cta: 'Start selling',
-  },
-  {
-    title: 'Access drone services',
-    text: 'Mapping, spraying, inspection and more from vetted operators.',
-    href: '/services',
-    icon: Wrench,
-    cta: 'Find a service',
-  },
-  {
-    title: 'Rent a drone',
-    text: 'Daily, weekly or monthly rentals, with or without a pilot.',
-    href: '/rent',
-    icon: CalendarClock,
-    cta: 'Rent now',
-  },
-];
-
-export function EntryCards() {
-  return (
-    <Section className="-mt-2 pb-2">
-      <ul className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-        {ENTRIES.map(({ title, text, href, icon: Icon, cta }) => (
-          <li key={title}>
-            <Link
-              href={href}
-              className="bg-card shadow-soft hover:shadow-card group flex h-full flex-col gap-3 rounded-xl border p-5 transition-shadow"
-            >
-              <span className="bg-accent text-accent-foreground flex size-10 items-center justify-center rounded-lg">
-                <Icon className="size-5" aria-hidden="true" />
-              </span>
-              <span className="text-lg font-semibold">{title}</span>
-              <span className="text-muted-foreground text-sm">{text}</span>
-              <span className="text-primary mt-auto text-sm font-medium group-hover:underline">
-                {cta} →
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </Section>
   );
 }
 
@@ -175,30 +90,6 @@ export function DealsSection({ products }: { products: Product[] }) {
         href="/offers"
       />
       <ProductGrid products={products.slice(0, 5)} />
-    </Section>
-  );
-}
-
-export function CategoryTiles({ categories }: { categories: Category[] }) {
-  const displayCategories = categories.slice(0, 4);
-  return (
-    <Section>
-      <SectionHeader title="Shop by category" href="/products" linkLabel="View all" />
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {displayCategories.map((c) => (
-          <li key={c.id}>
-            <Link
-              href={`/categories/${c.slug}`}
-              className="bg-card hover:border-primary/50 hover:bg-accent/40 flex h-full flex-col justify-between gap-1 rounded-xl border p-4 transition-colors"
-            >
-              <span className="text-sm font-medium">{c.name}</span>
-              <span className="text-muted-foreground text-xs">
-                {c.productCount} {c.productCount === 1 ? 'item' : 'items'}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
     </Section>
   );
 }

@@ -2,13 +2,8 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { api, getErrorMessage, applyApiError } from '@mitdrone/sdk';
-import {
-  registerSchema,
-  type RegisterRequest,
-  type RegistrationTerms,
-  type registrationProfileSchema,
-} from '@mitdrone/types';
-import { Button, Form, toast } from '@mitdrone/ui';
+import { registerSchema, type RegisterRequest, type RegistrationTerms } from '@mitdrone/types';
+import { Button, Form } from '@mitdrone/ui';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -16,8 +11,8 @@ import { useForm, type Resolver } from 'react-hook-form';
 
 import type { z } from 'zod';
 
+import { RegisterVerification } from '@/components/auth/register-verification';
 import { RootError, TextField } from '@/components/forms/fields';
-import { env } from '@/lib/env';
 
 
 type Input = z.input<typeof registerSchema>;
@@ -25,22 +20,16 @@ type Input = z.input<typeof registerSchema>;
 export function RegisterForm() {
   const params = useSearchParams();
   const next = params.get('next');
-  const [profile, setProfile] = useState<z.infer<typeof registrationProfileSchema>>(
-    next === '/services/apply' ? 'service_provider' : next === '/sell/apply' ? 'vendor' : 'buyer',
-  );
-  const destination =
-    profile === 'vendor'
-      ? '/sell/apply'
-      : profile === 'service_provider'
-        ? '/services/apply'
-        : next;
-  const query = destination ? `?next=${encodeURIComponent(destination)}` : '';
   const [terms, setTerms] = useState<RegistrationTerms | null>(null);
   const [termsError, setTermsError] = useState<string>();
-  const [waitingForVerification, setWaitingForVerification] = useState(false);
-  const [resending, setResending] = useState(false);
+  const [awaitingVerification, setAwaitingVerification] = useState(false);
+  const [pendingAccount, setPendingAccount] = useState<{
+    email: string;
+    password: string;
+  } | null>(null);
   const [countryCode, setCountryCode] = useState('+234');
   const [phoneLocal, setPhoneLocal] = useState('');
+  const profile = 'buyer';
   const form = useForm<Input, unknown, RegisterRequest>({
     resolver: zodResolver(registerSchema) as unknown as Resolver<Input, unknown, RegisterRequest>,
     defaultValues: {
@@ -62,14 +51,8 @@ export function RegisterForm() {
         if (!active) return;
         setTerms(result);
         setTermsError(undefined);
-        const key =
-          profile === 'service_provider'
-            ? 'serviceProvider'
-            : profile === 'vendor'
-              ? 'vendor'
-              : 'buyer';
-        form.setValue('termsVersion', result[key] ?? '');
-        if (!result[key])
+        form.setValue('termsVersion', result.buyer ?? '');
+        if (!result.buyer)
           setTermsError('Registration terms are unavailable for this account type.');
       })
       .catch((error: unknown) => {
@@ -78,45 +61,15 @@ export function RegisterForm() {
     return () => {
       active = false;
     };
-  }, [form, profile]);
+  }, [form]);
 
-  if (waitingForVerification) {
+  if (awaitingVerification && pendingAccount) {
     return (
-      <div className="space-y-4" role="status">
-        <h1 className="text-2xl font-semibold tracking-tight">Verify your email</h1>
-        <p className="text-muted-foreground text-sm">
-          We accepted your registration. Check {form.getValues('email')} for the verification email
-          before signing in.
-        </p>
-        <Button
-          type="button"
-          variant="outline"
-          loading={resending}
-          onClick={async () => {
-            setResending(true);
-            try {
-              await api.auth.resendVerification({ email: form.getValues('email') });
-              toast.success('If the account can be verified, a new email will be sent.');
-            } catch (error) {
-              toast.error(getErrorMessage(error));
-            } finally {
-              setResending(false);
-            }
-          }}
-        >
-          Resend verification email
-        </Button>
-        <p className="text-center text-sm">
-          <Link href={`/verify-email${query}`} className="text-primary font-medium hover:underline">
-            Enter verification code
-          </Link>
-        </p>
-        <p className="text-center text-sm">
-          <Link href={`/login${query}`} className="text-primary font-medium hover:underline">
-            Back to sign in
-          </Link>
-        </p>
-      </div>
+      <RegisterVerification
+        email={pendingAccount.email}
+        password={pendingAccount.password}
+        next={next}
+      />
     );
   }
 
@@ -124,43 +77,6 @@ export function RegisterForm() {
     <>
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">Create an account</h1>
-        <p className="text-muted-foreground text-sm">
-          {profile === 'buyer'
-            ? 'Buy, rent and hire with Buyer Protection on every order.'
-            : profile === 'vendor'
-              ? 'Create your account, verify your email, then submit a separate vendor application.'
-              : 'Create your account, verify your email, then submit a separate service provider application.'}
-        </p>
-      </div>
-      <div className="grid grid-cols-3 rounded-full border p-1 text-center text-sm">
-        {(
-          [
-            ['buyer', 'Buyer'],
-            ['vendor', 'Seller'],
-            ['service_provider', 'Service Provider'],
-          ] as const
-        ).map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={profile === value}
-            className={`rounded-full px-2 py-2 font-medium transition-colors ${profile === value ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'}`}
-            onClick={() => {
-              if (value === profile) return;
-              setProfile(value);
-              form.setValue('acceptedTerms', false);
-              const termsKey =
-                value === 'service_provider'
-                  ? 'serviceProvider'
-                  : value === 'vendor'
-                    ? 'vendor'
-                    : 'buyer';
-              form.setValue('termsVersion', terms?.[termsKey] ?? '');
-            }}
-          >
-            {label}
-          </button>
-        ))}
       </div>
       <Form {...form}>
         <form
@@ -169,7 +85,8 @@ export function RegisterForm() {
           onSubmit={form.handleSubmit(async (values) => {
             try {
               await api.auth.register({ ...values, profile });
-              setWaitingForVerification(true);
+              setPendingAccount({ email: values.email, password: values.password });
+              setAwaitingVerification(true);
             } catch (error) {
               applyApiError(form, error);
             }
@@ -198,7 +115,7 @@ export function RegisterForm() {
                     shouldValidate: true,
                   });
                 }}
-                className="border-input bg-background h-10 rounded-md border px-2 text-sm"
+                className="border-input bg-background h-10 rounded-md border px-2 text-base"
               >
                 <option value="+234">🇳🇬 +234</option>
                 <option value="+1">🇺🇸 +1</option>
@@ -277,21 +194,12 @@ export function RegisterForm() {
       </Form>
       <p className="text-muted-foreground text-center text-sm">
         Already have an account?{' '}
-        {profile === 'buyer' ? (
-          <Link
-            href={next ? `/login?next=${encodeURIComponent(next)}` : '/login'}
-            className="text-primary font-medium hover:underline"
-          >
-            Sign in
-          </Link>
-        ) : (
-          <a
-            href={`${env.NEXT_PUBLIC_VENDOR_URL}/login`}
-            className="text-primary font-medium hover:underline"
-          >
-            Sign in
-          </a>
-        )}
+        <Link
+          href={next ? `/login?next=${encodeURIComponent(next)}` : '/login'}
+          className="text-primary font-medium hover:underline"
+        >
+          Sign in
+        </Link>
       </p>
     </>
   );
