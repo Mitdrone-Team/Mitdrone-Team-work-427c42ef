@@ -14,7 +14,6 @@ import type { z } from 'zod';
 import { RegisterVerification } from '@/components/auth/register-verification';
 import { RootError, TextField } from '@/components/forms/fields';
 
-
 type Input = z.input<typeof registerSchema>;
 
 export function RegisterForm() {
@@ -194,12 +193,18 @@ export function RegisterForm() {
       </Form>
       <p className="text-muted-foreground text-center text-sm">
         Already have an account?{' '}
-        <Link
-          href={next ? `/login?next=${encodeURIComponent(next)}` : '/login'}
-          className="text-primary font-medium hover:underline"
-        >
-          Sign in
-        </Link>
+        {profile === 'buyer' ? (
+          <Link
+            href={next ? `/login?next=${encodeURIComponent(next)}` : '/login'}
+            className="text-primary font-medium hover:underline"
+          >
+            Sign in
+          </Link>
+        ) : (
+          <a href="/seller/login" className="text-primary font-medium hover:underline">
+            Sign in
+          </a>
+        )}
       </p>
     </>
   );

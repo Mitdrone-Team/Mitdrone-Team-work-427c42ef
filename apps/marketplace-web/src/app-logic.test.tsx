@@ -110,7 +110,7 @@ describe('navigation config', () => {
       'Drone',
       'Shop',
       'Accessories',
-      'Brands',
+      'Vendors',
       'Software & Data',
       'Drone Services',
       'Rent',
@@ -144,6 +144,15 @@ describe('navigation config', () => {
     expect(buildNavigation([]).find(({ label }) => label === 'Accessories')?.href).toBe(
       '/accessories',
     );
+  });
+  it('builds vendor storefront links from the public vendor response', () => {
+    const items = buildNavigation([], [{ name: 'Example Store', slug: 'registered-store' }]);
+    for (const label of ['Shop', 'Vendors']) {
+      expect(
+        items.find((item) => item.label === label)?.columns?.flatMap((column) => column.links),
+      ).toContainEqual({ label: 'Example Store', href: '/vendors/registered-store' });
+    }
+    expect(buildNavigation([]).find((item) => item.label === 'Vendors')?.href).toBe('/vendors');
   });
   it('service links point at real service categories and content links at real pages', () => {
     const services = new Set(seed.serviceCategories.map((c) => c.slug));

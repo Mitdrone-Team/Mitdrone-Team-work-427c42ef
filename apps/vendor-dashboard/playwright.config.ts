@@ -19,7 +19,7 @@ export default defineConfig({
   },
   webServer: {
     command: 'npm run start',
-    url: baseURL,
+    url: `${baseURL}/seller/login`,
     reuseExistingServer: process.env.MITDRONE_E2E_EXTERNAL_SERVER === 'true' || !process.env.CI,
     timeout: 120_000,
     stdout: 'ignore',

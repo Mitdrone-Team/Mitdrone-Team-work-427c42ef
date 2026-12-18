@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { setTimeout as delay } from 'node:timers/promises';
 import { resolve } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 
 const root = resolve(import.meta.dirname, '..');
 const run = (command, args, options = {}) =>
@@ -19,7 +19,12 @@ if (process.env.MITDRONE_E2E_SKIP_BUILD !== 'true') {
 
 const apps = [
   { name: 'Marketplace', path: 'apps/marketplace-web', port: 3000 },
-  { name: 'Vendor dashboard', path: 'apps/vendor-dashboard', port: 3001 },
+  {
+    name: 'Vendor dashboard',
+    path: 'apps/vendor-dashboard',
+    port: 3001,
+    readyPath: '/seller/login',
+  },
   { name: 'Admin dashboard', path: 'apps/admin-dashboard', port: 3002 },
 ];
 const portBase = Number(process.env.MITDRONE_E2E_PORT_BASE ?? 3000);
@@ -59,7 +64,7 @@ async function stopServer(child) {
 
 for (const app of selectedApps) {
   const cwd = resolve(root, app.path);
-  console.log(`\nStarting ${app.name} server at http://127.0.0.1:${app.port}...`);
+  process.stdout.write(`\nStarting ${app.name} server at http://127.0.0.1:${app.port}...\n`);
   const server = spawn(
     process.execPath,
     [resolve(root, 'node_modules/next/dist/bin/next'), 'start', '-p', String(app.port)],
@@ -72,8 +77,8 @@ for (const app of selectedApps) {
   server.on('error', (error) => console.error(`Could not start ${app.name}:`, error));
 
   try {
-    await waitForServer(server, `http://127.0.0.1:${app.port}/`);
-    console.log(`\nRunning ${app.name} browser tests...`);
+    await waitForServer(server, `http://127.0.0.1:${app.port}${app.readyPath ?? '/'}`);
+    process.stdout.write(`\nRunning ${app.name} browser tests...\n`);
     const result = run(
       process.execPath,
       [resolve(root, 'node_modules/@playwright/test/cli.js'), 'test'],
@@ -93,4 +98,4 @@ for (const app of selectedApps) {
   }
 }
 
-console.log('\nAll frontend E2E suites passed.');
+process.stdout.write('\nAll frontend E2E suites passed.\n');

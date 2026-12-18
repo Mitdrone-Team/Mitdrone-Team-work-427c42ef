@@ -10,9 +10,6 @@ import { useForm, type Resolver } from 'react-hook-form';
 
 import type { z } from 'zod';
 
-import { env } from '@/lib/env';
-
-
 type Input = z.input<typeof registerSchema>;
 
 type Step = 'account' | 'terms' | 'done';
@@ -90,9 +87,7 @@ export function RegisterForm() {
           Resend verification email
         </Button>
         <Button asChild>
-          <a href={`${env.NEXT_PUBLIC_MARKETPLACE_URL}/verify-email?next=%2Fsell%2Fapply`}>
-            Enter verification code
-          </a>
+          <a href="/verify-email?next=%2Fsell%2Fapply">Enter verification code</a>
         </Button>
       </div>
     );

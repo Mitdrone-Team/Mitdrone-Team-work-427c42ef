@@ -5,9 +5,6 @@ import Link from 'next/link';
 
 import type { Metadata } from 'next';
 
-import { env } from '@/lib/env';
-
-
 export const metadata: Metadata = {
   title: 'Sell on Mitdrone',
   description:
@@ -61,7 +58,7 @@ export default async function SellPage({
           ) : null}
           <div className="flex flex-wrap gap-3">
             <Button asChild size="lg">
-              <a href={`${env.NEXT_PUBLIC_VENDOR_URL}/register`}>List Your Drone</a>
+              <a href="/seller/register">List Your Drone</a>
             </Button>
             <Button asChild size="lg" variant="outline">
               <Link href="/sell/apply">Apply as a vendor</Link>
@@ -77,7 +74,7 @@ export default async function SellPage({
           {PATHS.map(({ id, title, text, icon: Icon }) => (
             <li key={id}>
               <a
-                href={`${env.NEXT_PUBLIC_VENDOR_URL}/register?type=${id}`}
+                href={`/seller/register?type=${id}`}
                 className={`bg-card shadow-soft hover:shadow-card flex h-full flex-col gap-2 rounded-xl border p-5 transition-shadow ${type === id ? 'ring-primary ring-2' : ''}`}
               >
                 <span className="bg-accent text-accent-foreground flex size-10 items-center justify-center rounded-lg">

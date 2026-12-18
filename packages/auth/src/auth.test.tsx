@@ -12,7 +12,10 @@ import type { Role, User } from '@mitdrone/types';
 import type { ReactNode } from 'react';
 
 const nav = vi.hoisted(() => ({ replace: vi.fn() }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: nav.replace }) }));
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/dashboard',
+  useRouter: () => ({ replace: nav.replace }),
+}));
 
 const customer: User = {
   id: 'user-test',
@@ -126,7 +129,8 @@ describe('cookie-backed AuthController', () => {
 });
 
 describe('guards', () => {
-  it('redirects anonymous users to login and remembers their location', async () => {
+  it('redirects anonymous users to login without duplicating the app base path', async () => {
+    window.history.replaceState({}, '', '/seller/dashboard?tab=sales');
     const controller = new AuthController();
     render(
       <AuthProvider controller={controller}>

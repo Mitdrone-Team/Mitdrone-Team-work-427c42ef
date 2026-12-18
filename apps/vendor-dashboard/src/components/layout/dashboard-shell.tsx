@@ -44,10 +44,9 @@ import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { Suspense, type ReactNode, useEffect, useState } from 'react';
 
-import { env } from '@/lib/env';
-import { useSidebarStore } from '@/stores/sidebar';
-
 import { Brand } from './brand';
+
+import { useSidebarStore } from '@/stores/sidebar';
 
 export const NAV = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -113,16 +112,23 @@ function Chrome({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { collapsed, toggleCollapsed, mobileOpen, setMobileOpen } = useSidebarStore();
   const vendor = useVendorSettings(user?.vendorId).data;
-  const [backendHealth, setBackendHealth] = useState<{ status?: string; service?: string } | undefined>(undefined);
+  const [backendHealth, setBackendHealth] = useState<
+    { status?: string; service?: string } | undefined
+  >(undefined);
 
   useEffect(() => {
     let active = true;
-    api.backend.health.live().then((h) => {
-      if (active) setBackendHealth(h);
-    }).catch(() => {
-      if (active) setBackendHealth(undefined);
-    });
-    return () => { active = false; };
+    api.backend.health
+      .live()
+      .then((h) => {
+        if (active) setBackendHealth(h);
+      })
+      .catch(() => {
+        if (active) setBackendHealth(undefined);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const banner = vendor && vendor.status !== 'approved' ? BANNERS[vendor.status] : undefined;
@@ -186,9 +192,7 @@ function Chrome({ children }: { children: ReactNode }) {
             </span>
             {vendor ? <StatusBadge status={vendor.status} /> : null}
             {backendHealth ? (
-              <Badge
-                variant={backendHealth.status === 'ok' ? 'default' : 'destructive'}
-              >
+              <Badge variant={backendHealth.status === 'ok' ? 'default' : 'destructive'}>
                 {backendHealth.service} backend · {backendHealth.status}
               </Badge>
             ) : null}
@@ -196,11 +200,7 @@ function Chrome({ children }: { children: ReactNode }) {
           <div className="ml-auto flex items-center gap-1">
             {vendor?.status === 'approved' ? (
               <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
-                <a
-                  href={`${env.NEXT_PUBLIC_MARKETPLACE_URL}/vendors/${vendor.slug}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
+                <a href={`/vendors/${vendor.slug}`} target="_blank" rel="noopener noreferrer">
                   View store <ExternalLink />
                 </a>
               </Button>

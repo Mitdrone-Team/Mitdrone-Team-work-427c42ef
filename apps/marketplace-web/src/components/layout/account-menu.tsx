@@ -31,9 +31,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
-import { LoginModal } from '@/components/auth/login-modal';
-import { env } from '@/lib/env';
-
 export function AccountMenu() {
   const { status, user, logout } = useAuth();
   const router = useRouter();
@@ -57,21 +54,54 @@ export function AccountMenu() {
                 <span className="text-xs font-semibold">Sign in / Register</span>
               </span>
             </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="end"
-            sideOffset={4}
-            className="dark:bg-card dark:text-card-foreground max-h-[calc(100vh-5rem)] w-[min(19rem,calc(100vw-1rem))] overflow-y-auto rounded-3xl border-0 bg-white p-4 text-[#222] shadow-xl"
-            onMouseEnter={() => setGuestMenuOpen(true)}
-            onMouseLeave={() => setGuestMenuOpen(false)}
-          >
-            <div className="space-y-0.5 pb-3">
-              <Button
-                className="bg-primary h-12 w-full rounded-full text-base font-semibold text-white shadow-none hover:bg-[hsl(173,76%,23%)]"
-                onClick={() => {
-                  setGuestMenuOpen(false);
-                  setLoginOpen(true);
-                }}
+            <Link
+              href="/register"
+              className="dark:text-muted-foreground dark:hover:text-foreground hover:bg-primary/20 flex h-9 items-center justify-center rounded-full text-center text-sm text-[#777] hover:text-[#171717]"
+            >
+              Register
+            </Link>
+          </div>
+          <DropdownMenuSeparator className="dark:bg-border my-2 bg-[#e5e5e5]" />
+          <nav aria-label="Account links" className="space-y-0.5 py-1">
+            <DropdownMenuItem asChild>
+              <Link
+                href="/account/orders"
+                className="dark:text-muted-foreground dark:focus:bg-accent dark:focus:text-foreground h-10 rounded-md px-2.5 text-[15px] text-[#454545] focus:bg-[#f3f3f3] focus:text-[#171717]"
+              >
+                <Package /> My Orders
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link
+                href="/wishlist"
+                className="dark:text-muted-foreground dark:focus:bg-accent dark:focus:text-foreground h-10 rounded-md px-2.5 text-[15px] text-[#454545] focus:bg-[#f3f3f3] focus:text-[#171717]"
+              >
+                <Heart /> Wish List
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link
+                href="/support/track-order"
+                className="dark:text-muted-foreground dark:focus:bg-accent dark:focus:text-foreground h-10 rounded-md px-2.5 text-[15px] text-[#454545] focus:bg-[#f3f3f3] focus:text-[#171717]"
+              >
+                <PackageCheck /> Track My Orders
+              </Link>
+            </DropdownMenuItem>
+          </nav>
+          <DropdownMenuSeparator className="dark:bg-border my-2 bg-[#e5e5e5]" />
+          <nav aria-label="More account links" className="space-y-0.5 py-1">
+            <DropdownMenuItem asChild>
+              <Link
+                href="/account"
+                className="dark:text-muted-foreground dark:focus:bg-accent dark:focus:text-foreground h-10 rounded-md px-2.5 text-[15px] text-[#777] focus:bg-[#f3f3f3] focus:text-[#171717]"
+              >
+                <Settings /> Settings
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <a
+                href="/seller/login"
+                className="dark:text-muted-foreground dark:focus:bg-accent dark:focus:text-foreground h-10 rounded-md px-2.5 text-[15px] text-[#777] focus:bg-[#f3f3f3] focus:text-[#171717]"
               >
                 Sign in
               </Button>

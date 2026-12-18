@@ -1,8 +1,6 @@
 import { PRICE_RANGES, slugify } from '@mitdrone/utils';
 
-import { env } from './env';
-
-import type { Category, ContentSection } from '@mitdrone/types';
+import type { Category, ContentSection, Vendor } from '@mitdrone/types';
 import type { MegaMenuColumn, MegaMenuItem } from '@mitdrone/ui';
 
 /** /about, /learn, /trust-safety, /business, /support, /compliance */
@@ -95,16 +93,6 @@ const NAV_ITEMS: MegaMenuItem[] = [
         title: 'Shop by Price',
         links: PRICE_RANGES.map((r) => ({ label: r.label, href: priceHref(r.min, r.max) })),
       },
-      {
-        title: 'Shop by Brand',
-        links: [
-          { label: 'DJI', href: '/products?brand=DJI' },
-          { label: 'Autel', href: '/products?brand=Autel%20Robotics' },
-          { label: 'Parrot', href: '/products?brand=Parrot' },
-          { label: 'Nigerian Manufacturers', href: '/manufacturers?nigerian=true' },
-          { label: 'Other Brands', href: '/brands' },
-        ],
-      },
     ],
     featured: {
       title: 'Deals of the Week',
@@ -124,45 +112,8 @@ const NAV_ITEMS: MegaMenuItem[] = [
     },
   },
   {
-    label: 'Brands',
-    columns: [
-      {
-        title: 'Popular Brands',
-        links: [
-          { label: 'DJI', href: '/brands/dji' },
-          { label: 'Autel Robotics', href: '/brands/autel-robotics' },
-          { label: 'Parrot', href: '/brands/parrot' },
-          { label: 'Skydio', href: '/brands/skydio' },
-          { label: 'Plus more', href: '/brands' },
-        ],
-      },
-      {
-        title: 'Nigerian Manufacturers',
-        links: [
-          { label: 'Explore Nigerian Drone Manufacturers', href: '/manufacturers?nigerian=true' },
-          { label: 'Terra Drones', href: '/manufacturers/terra-drones' },
-          { label: 'Briech Drones', href: '/manufacturers/briech-drones' },
-          { label: 'Ken Drone', href: '/manufacturers/ken-drone' },
-          { label: 'Other Nigerian Manufacturers', href: '/manufacturers?nigerian=true' },
-        ],
-      },
-      {
-        title: 'Manufacturer Directory',
-        links: [
-          {
-            label: 'Browse all manufacturers',
-            href: '/manufacturers',
-            description: 'Profiles, capabilities, industries and verification.',
-          },
-        ],
-      },
-    ],
-    featured: {
-      title: 'Made in Nigeria',
-      description: 'Discover and support Nigerian and African drone manufacturers.',
-      href: '/manufacturers?nigerian=true',
-      cta: 'Meet the makers',
-    },
+    label: 'Vendors',
+    href: '/vendors',
   },
   {
     label: 'Software & Data',
@@ -309,7 +260,7 @@ const NAV_ITEMS: MegaMenuItem[] = [
     featured: {
       title: 'List Your Drone',
       description: 'Reach verified buyers and get paid securely.',
-      href: `${env.NEXT_PUBLIC_VENDOR_URL}/register`,
+      href: '/seller/register',
       cta: 'List Your Drone',
     },
   },
@@ -391,7 +342,20 @@ const CATEGORY_GROUPS = [
   { group: 'equipment', title: 'Professional Equipment' },
 ] satisfies { group: Category['group']; title: string }[];
 
-export function buildNavigation(categories: Category[]): MegaMenuItem[] {
+export function buildNavigation(
+  categories: Category[],
+  vendors: Pick<Vendor, 'name' | 'slug'>[] = [],
+): MegaMenuItem[] {
+  const vendorColumn = {
+    title: 'Verified Vendors',
+    links: [
+      ...vendors.map(({ name, slug }) => ({
+        label: name,
+        href: `/vendors/${encodeURIComponent(slug)}`,
+      })),
+      { label: 'Browse all vendors', href: '/vendors' },
+    ],
+  };
   const groups = CATEGORY_GROUPS.map(({ group, title }) => ({
     group,
     title,
@@ -411,6 +375,10 @@ export function buildNavigation(categories: Category[]): MegaMenuItem[] {
         return { ...item, columns: [...groups, ...(item.columns ?? [])] };
       case 'Drone':
         return drone ? { ...item, href: undefined, columns: [drone] } : item;
+      case 'Shop':
+        return { ...item, columns: [...(item.columns ?? []), vendorColumn] };
+      case 'Vendors':
+        return vendors.length ? { ...item, href: undefined, columns: [vendorColumn] } : item;
       case 'Accessories':
         return accessories.length ? { ...item, href: undefined, columns: accessories } : item;
       case 'Rent': {
@@ -438,7 +406,7 @@ export const FOOTER_COLUMNS: MegaMenuColumn[] = [
       { label: 'Accessories', href: '/accessories' },
       { label: 'Offers', href: '/offers' },
       { label: 'Rent a Drone', href: '/rent' },
-      { label: 'Brands', href: '/brands' },
+      { label: 'Vendors', href: '/vendors' },
     ],
   },
   { title: 'Support', links: pages('support', support.slice(0, 5)) },
