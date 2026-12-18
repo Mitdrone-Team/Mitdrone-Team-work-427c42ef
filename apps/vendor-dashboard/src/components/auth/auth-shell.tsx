@@ -17,11 +17,11 @@ export function AuthShell({ children }: { children: ReactNode }) {
       <div className="container grid min-h-[calc(100vh-5rem)] items-center gap-10 py-6 lg:grid-cols-[1.15fr_1fr] lg:gap-16 lg:py-10">
         <div className="bg-muted relative aspect-[4/3] w-full overflow-hidden rounded-3xl">
           <Image
-            src="/seller/MT Logo.png"
-            alt="Mitdrone"
-            width={160}
-            height={160}
-            className="size-40 object-contain"
+            src="/images/branding/vendor sign in image.png"
+            alt="Vendor sign in"
+            width={600}
+            height={400}
+            className="size-full object-contain"
             priority
             sizes="(min-width: 1024px) 50vw, 100vw"
           />
