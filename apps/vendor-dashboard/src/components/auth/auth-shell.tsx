@@ -8,7 +8,6 @@ import type { ReactNode } from 'react';
 
 import { Brand } from '@/components/layout/brand';
 
-
 export function AuthShell({ children }: { children: ReactNode }) {
   return (
     <div className="bg-background min-h-screen">
@@ -25,7 +24,6 @@ export function AuthShell({ children }: { children: ReactNode }) {
             className="size-40 object-contain"
             priority
             sizes="(min-width: 1024px) 50vw, 100vw"
-            className="object-contain"
           />
         </div>
         <div className="mx-auto w-full max-w-md py-8">
