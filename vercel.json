@@ -22,10 +22,5 @@
         "distDir": "apps/admin-dashboard/.next"
       }
     }
-  ],
-  "routes": [
-    { "src": "/seller/(.*)", "handle": "rewrite", "dest": "/apps/vendor-dashboard/.next" },
-    { "src": "/(.*/)?_next/(.*)", "handle": "rewrite", "dest": "/apps/marketplace-web/.next" },
-    { "src": "/(.*)", "handle": "rewrite", "dest": "/apps/marketplace-web/.next" }
   ]
 }
