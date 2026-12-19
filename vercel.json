@@ -22,10 +22,5 @@
         "distDir": "apps/admin-dashboard/.next"
       }
     }
-  ],
-  "routes": [
-    { "src": "/seller/(.*)", "use": "/apps/vendor-dashboard/.next" },
-    { "src": "/(.*/)?_next/(.*)", "use": "/apps/marketplace-web/.next" },
-    { "src": "/(.*)", "use": "/apps/marketplace-web/.next" }
   ]
 }
