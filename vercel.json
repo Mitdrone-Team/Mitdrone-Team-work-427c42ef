@@ -24,8 +24,8 @@
     }
   ],
   "routes": [
-    { "src": "/seller/(.*)", "use": "/apps/vendor-dashboard/.next" },
-    { "src": "/(.*/)?_next/(.*)", "use": "/apps/marketplace-web/.next" },
-    { "src": "/(.*)", "use": "/apps/marketplace-web/.next" }
+    { "src": "/seller/(.*)", "handle": "rewrite", "dest": "/apps/vendor-dashboard/.next" },
+    { "src": "/(.*/)?_next/(.*)", "handle": "rewrite", "dest": "/apps/marketplace-web/.next" },
+    { "src": "/(.*)", "handle": "rewrite", "dest": "/apps/marketplace-web/.next" }
   ]
 }
