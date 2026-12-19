@@ -3,7 +3,6 @@ import type { NextConfig } from 'next';
 const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  basePath: '/seller',
   images: {
     remotePatterns: [
       {
