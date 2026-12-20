@@ -1,7 +1,7 @@
 import { PRICE_RANGES, slugify } from '@mitdrone/utils';
 
 import type { Category, ContentSection, Vendor } from '@mitdrone/types';
-import type { MegaMenuColumn, MegaMenuItem } from '@mitdrone/ui';
+import type { MegaMenuColumn, MegaMenuItem, MegaMenuLink } from '@mitdrone/ui';
 
 /** /about, /learn, /trust-safety, /business, /support, /compliance */
 export const contentHref = (section: ContentSection, title: string): string =>
@@ -342,6 +342,38 @@ const CATEGORY_GROUPS = [
   { group: 'equipment', title: 'Professional Equipment' },
 ] satisfies { group: Category['group']; title: string }[];
 
+const fallbackDroneLinks: MegaMenuLink[] = [
+  { label: 'DJI Drones', href: '/products?kind=drone&brand=dji' },
+  { label: 'FPV Drones', href: '/products?kind=drone&type=fpv' },
+  { label: 'Racing Drones', href: '/products?kind=drone&type=racing' },
+  { label: 'Cinema Drones', href: '/products?kind=drone&type=cinema' },
+  { label: 'Toy Drones', href: '/products?kind=drone&type=toy' },
+];
+
+const fallbackAccessoryLinks: MegaMenuLink[] = [
+  { label: 'Batteries', href: '/products?kind=accessory&category=batteries' },
+  { label: 'Propellers', href: '/products?kind=accessory&category=propellers' },
+  { label: 'Carrying Cases', href: '/products?kind=accessory&category=cases' },
+  { label: 'ND Filters', href: '/products?kind=accessory&category=filters' },
+  { label: 'Memory Cards', href: '/products?kind=accessory&category=storage' },
+];
+
+const fallbackEquipmentLinks: MegaMenuLink[] = [
+  { label: 'Controllers', href: '/products?kind=equipment&category=controllers' },
+  { label: 'Goggles', href: '/products?kind=equipment&category=goggles' },
+  { label: 'Chargers', href: '/products?kind=equipment&category=chargers' },
+  { label: 'Stands', href: '/products?kind=equipment&category=stands' },
+  { label: 'Lighting', href: '/products?kind=equipment&category=lighting' },
+];
+
+const fallbackRentLinks: MegaMenuLink[] = [
+  { label: 'Aerial Photography', href: '/rent?category=aerial-photography' },
+  { label: 'Surveying', href: '/rent?category=surveying' },
+  { label: 'Inspection', href: '/rent?category=inspection' },
+  { label: 'Training', href: '/rent?category=training' },
+  { label: 'Events', href: '/rent?category=events' },
+];
+
 export function buildNavigation(
   categories: Category[],
   vendors: Pick<Vendor, 'name' | 'slug'>[] = [],
@@ -372,15 +404,38 @@ export function buildNavigation(
   return NAV_ITEMS.map((item) => {
     switch (item.label) {
       case 'Categories':
-        return { ...item, columns: [...groups, ...(item.columns ?? [])] };
+        return {
+          ...item,
+          columns:
+            groups.length > 0
+              ? [...groups, ...(item.columns ?? [])]
+              : [
+                  { title: 'Drones', links: fallbackDroneLinks },
+                  { title: 'By Industry', links: [] },
+                  { title: 'Accessories', links: fallbackAccessoryLinks },
+                  { title: 'Professional Equipment', links: fallbackEquipmentLinks },
+                  ...(item.columns ?? []),
+                ],
+        };
       case 'Drone':
-        return drone ? { ...item, href: undefined, columns: [drone] } : item;
+        return drone
+          ? { ...item, href: undefined, columns: [drone] }
+          : { ...item, href: undefined, columns: [{ title: 'Drones', links: fallbackDroneLinks }] };
       case 'Shop':
         return { ...item, columns: [...(item.columns ?? []), vendorColumn] };
       case 'Vendors':
         return vendors.length ? { ...item, href: undefined, columns: [vendorColumn] } : item;
       case 'Accessories':
-        return accessories.length ? { ...item, href: undefined, columns: accessories } : item;
+        return accessories.length
+          ? { ...item, href: undefined, columns: accessories }
+          : {
+              ...item,
+              href: undefined,
+              columns: [
+                { title: 'Accessories', links: fallbackAccessoryLinks },
+                { title: 'Professional Equipment', links: fallbackEquipmentLinks },
+              ],
+            };
       case 'Rent': {
         const links = categories
           .filter(({ group, slug }) => group === 'drones' && slug !== 'uncategorized')
@@ -390,7 +445,13 @@ export function buildNavigation(
           }));
         return links.length
           ? { ...item, columns: [{ title: 'Rent a Drone', links }, ...(item.columns ?? [])] }
-          : item;
+          : {
+              ...item,
+              columns: [
+                { title: 'Rent a Drone', links: fallbackRentLinks },
+                ...(item.columns ?? []),
+              ],
+            };
       }
       default:
         return item;
@@ -409,25 +470,6 @@ export const FOOTER_COLUMNS: MegaMenuColumn[] = [
       { label: 'Vendors', href: '/vendors' },
     ],
   },
-  {
-    title: 'Services',
-    links: [
-      { label: 'Find a Service', href: '/services/find' },
-      { label: 'Post a Project', href: '/services/post-project' },
-      { label: 'Drone Operators', href: '/services/providers' },
-      { label: 'Mitdrone Live', href: '/live' },
-    ],
-  },
-  {
-    title: 'Sell',
-    links: [
-      { label: 'Sell a Drone', href: '/sell?type=drone' },
-      { label: 'Become a Seller', href: '/sell?type=seller' },
-      { label: 'How Selling Works', href: '/sell/how-it-works' },
-      { label: 'Referral & Earn', href: '/referral' },
-    ],
-  },
-  { title: 'Trust & Safety', links: pages('trust-safety', trust.slice(0, 5)) },
   { title: 'Support', links: pages('support', support.slice(0, 5)) },
   {
     title: 'Company',
