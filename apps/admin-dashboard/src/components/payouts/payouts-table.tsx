@@ -28,12 +28,12 @@ import { formatDate, formatMoney, sumMoney } from '@mitdrone/utils';
 import { Banknote, CheckCircle2, Clock, MoreHorizontal, PauseCircle } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
+import type { Payout, PayoutStatus } from '@mitdrone/types';
+import type { ColumnDef } from '@tanstack/react-table';
+
 import { ExportMenu } from '@/components/common/export-menu';
 import { FilterBar } from '@/components/common/filter-bar';
 import { useUrlState } from '@/lib/url';
-
-import type { Payout, PayoutStatus } from '@mitdrone/types';
-import type { ColumnDef } from '@tanstack/react-table';
 
 const STATUSES: [PayoutStatus, string][] = [
   ['pending', 'Pending'],

@@ -1,8 +1,8 @@
 import { Gift, ShoppingBag, Share2 } from 'lucide-react';
 
-import { ReferralCta } from '@/components/common/referral-cta';
-
 import type { Metadata } from 'next';
+
+import { ReferralCta } from '@/components/common/referral-cta';
 
 export const metadata: Metadata = {
   title: 'Referral and earn',

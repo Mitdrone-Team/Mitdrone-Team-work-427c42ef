@@ -2,11 +2,12 @@ import { createSeed } from '@mitdrone/data';
 import { expect, test } from '@playwright/test';
 
 test('customer checks out with the mock payment form', async ({ page }) => {
-  await page.goto('/login');
+  await page.goto('/login?next=/account');
+  await expect(page.getByText('Demo account')).toBeVisible();
   await page.getByLabel('Email').fill('ibrahim@mitdrone.test');
   await page.getByLabel('Password', { exact: true }).fill('Password123!');
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page).toHaveURL(/\/account$/);
+  await page.locator('form').getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.waitForURL((url) => url.pathname === '/account');
 
   await page.goto('/products', { waitUntil: 'domcontentloaded' });
   const addToCart = page.getByRole('button', { name: 'Add to cart' }).first();

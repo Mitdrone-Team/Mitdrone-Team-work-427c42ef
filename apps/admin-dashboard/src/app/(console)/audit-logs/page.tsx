@@ -1,6 +1,6 @@
-import { AuditTable } from '@/components/audit/audit-table';
-
 import type { Metadata } from 'next';
+
+import { AuditTable } from '@/components/audit/audit-table';
 
 export const metadata: Metadata = { title: 'Audit logs' };
 

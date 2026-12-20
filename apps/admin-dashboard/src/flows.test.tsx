@@ -3,6 +3,10 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { nav, renderAs, setupMockApi } from './test-utils';
+
+import type { ReactNode } from 'react';
+
 import { AuditTable } from '@/components/audit/audit-table';
 import { DisputeDetail } from '@/components/disputes/dispute-detail';
 import { OrderDetail } from '@/components/orders/order-detail';
@@ -12,10 +16,6 @@ import { SettingsView } from '@/components/settings/settings-form';
 import { UsersTable } from '@/components/users/users-table';
 import { VendorDetail } from '@/components/vendors/vendor-detail';
 import { VendorsTable } from '@/components/vendors/vendors-table';
-
-import { nav, renderAs, setupMockApi } from './test-utils';
-
-import type { ReactNode } from 'react';
 
 vi.mock('next/navigation', () => {
   const state = () =>

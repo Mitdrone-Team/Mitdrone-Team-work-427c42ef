@@ -1,6 +1,6 @@
-import { ReservationsView } from '@/components/account/reservations-view';
-
 import type { Metadata } from 'next';
+
+import { ReservationsView } from '@/components/account/reservations-view';
 
 export const metadata: Metadata = { title: 'Reservations', robots: { index: false } };
 

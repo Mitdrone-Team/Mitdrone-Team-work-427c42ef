@@ -1,8 +1,8 @@
+import type { Metadata } from 'next';
+
 import { Breadcrumbs } from '@/components/layout/breadcrumbs';
 import { ServiceFinder } from '@/components/services/service-finder';
 import { getServiceCategories } from '@/lib/data';
-
-import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'Find a drone service',

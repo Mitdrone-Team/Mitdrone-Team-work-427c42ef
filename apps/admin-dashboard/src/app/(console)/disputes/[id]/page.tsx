@@ -1,6 +1,6 @@
-import { DisputeDetail } from '@/components/disputes/dispute-detail';
-
 import type { Metadata } from 'next';
+
+import { DisputeDetail } from '@/components/disputes/dispute-detail';
 
 export const metadata: Metadata = { title: 'Dispute' };
 

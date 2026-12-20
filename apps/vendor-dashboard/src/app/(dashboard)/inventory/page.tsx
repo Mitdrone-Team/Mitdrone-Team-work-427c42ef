@@ -1,6 +1,6 @@
-import { InventoryTable } from '@/components/inventory/inventory-table';
-
 import type { Metadata } from 'next';
+
+import { InventoryTable } from '@/components/inventory/inventory-table';
 
 export const metadata: Metadata = { title: 'Inventory' };
 

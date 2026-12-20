@@ -1,6 +1,6 @@
-import { ReferralsView } from '@/components/account/referrals-view';
-
 import type { Metadata } from 'next';
+
+import { ReferralsView } from '@/components/account/referrals-view';
 
 export const metadata: Metadata = { title: 'Referrals' };
 

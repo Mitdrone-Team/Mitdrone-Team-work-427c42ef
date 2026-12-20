@@ -3,16 +3,16 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { nav, renderAs, setupMockApi } from './test-utils';
+
+import type { ReactNode } from 'react';
+
 import { InventoryTable } from '@/components/inventory/inventory-table';
 import { OnboardingWizard } from '@/components/onboarding/wizard';
 import { OrderDetail } from '@/components/orders/order-detail';
 import { OrdersTable } from '@/components/orders/orders-table';
 import { ProductForm } from '@/components/products/product-form';
 import { SettingsView } from '@/components/settings/settings-form';
-
-import { nav, renderAs, setupMockApi } from './test-utils';
-
-import type { ReactNode } from 'react';
 
 vi.mock('next/navigation', () => {
   const state = () =>

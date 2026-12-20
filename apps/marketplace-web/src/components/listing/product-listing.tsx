@@ -3,14 +3,21 @@ import { PackageSearch } from 'lucide-react';
 import Link from 'next/link';
 import { Suspense, type ReactNode } from 'react';
 
-import { ProductGrid } from '@/components/product/product-card';
-import { getBackendCatalogOffers, getBackendCatalogProducts, getCategories, getManufacturers, getProducts, getVendors } from '@/lib/data';
-import { parseProductQuery, type SearchParams } from '@/lib/query';
-
 import { ActiveFilters, FiltersPanel, FiltersSheet, type Facets } from './filters-panel';
 import { ListingPagination, SortSelect } from './sort-and-pagination';
 
 import type { ProductQuery } from '@mitdrone/sdk';
+
+import { ProductGrid } from '@/components/product/product-card';
+import {
+  getBackendCatalogOffers,
+  getBackendCatalogProducts,
+  getCategories,
+  getManufacturers,
+  getProducts,
+  getVendors,
+} from '@/lib/data';
+import { parseProductQuery, type SearchParams } from '@/lib/query';
 
 interface Props {
   searchParams: SearchParams;
