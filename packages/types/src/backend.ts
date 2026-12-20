@@ -133,6 +133,7 @@ export type ChangePasswordDto = z.infer<typeof ChangePasswordDtoSchema>;
    ======================================================================== */
 
 export const ApplicationDtoSchema = z.object({
+  draftVersion: z.number().int().positive().optional(),
   acceptedTerms: z.boolean().refine((v) => v === true),
   termsVersion: z.string(),
   name: z.string(),

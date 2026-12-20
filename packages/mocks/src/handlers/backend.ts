@@ -18,6 +18,15 @@ export const healthHandlers = [
 
 /* ------------------------------------------------------- organizations */
 
+const vendorApplicationDrafts = new WeakMap<
+  ReturnType<typeof getDb>,
+  Map<string, { details: Record<string, unknown>; step: number; version: number }>
+>();
+const submittedVendorApplications = new WeakMap<
+  ReturnType<typeof getDb>,
+  Map<string, Record<string, unknown>>
+>();
+
 export const organizationHandlers = [
   route('get', '/organizations/:vendorId/listing-commission', (ctx) => {
     requireVendor(ctx);
@@ -59,6 +68,14 @@ export const organizationHandlers = [
     };
   }),
 
+  route('get', '/organizations/vendor-application', ({ request }) => {
+    const user = requireUser(request);
+    return {
+      draft: vendorApplicationDrafts.get(getDb())?.get(user.id) ?? null,
+      application: submittedVendorApplications.get(getDb())?.get(user.id) ?? null,
+    };
+  }),
+
   route('get', '/organizations/:id', ({ params }) => {
     const org = getDb().vendors.find((o) => o.id === params.id);
     if (!org) throw notFound('Organization');
@@ -90,9 +107,49 @@ export const organizationHandlers = [
     };
   }),
 
+  route('put', '/organizations/vendor-application', async ({ request }) => {
+    const user = requireUser(request);
+    const input = await readBody(
+      request,
+      z.object({
+        details: passthrough,
+        step: z.number().int().min(0).max(3),
+        version: z.number().int().min(0),
+      }),
+    );
+    const db = getDb();
+    const drafts = vendorApplicationDrafts.get(db) ?? new Map();
+    if ((drafts.get(user.id)?.version ?? 0) !== input.version) {
+      throw new ApiError(409, 'conflict', 'Your application draft changed. Reload and try again.');
+    }
+    const draft = { ...input, version: input.version + 1 };
+    drafts.set(user.id, draft);
+    vendorApplicationDrafts.set(db, drafts);
+    return draft;
+  }),
+
   route('post', '/organizations/applications', async ({ request }) => {
-    await readBody(request, passthrough);
-    return { id: `org_${Date.now()}`, status: 'pending_review' };
+    const input = await readBody(request, passthrough);
+    if (typeof input.draftVersion !== 'number') {
+      return { id: `org_${Date.now()}`, status: 'pending_review' };
+    }
+    const user = requireUser(request);
+    const db = getDb();
+    const drafts = vendorApplicationDrafts.get(db);
+    if (drafts?.get(user.id)?.version !== input.draftVersion) {
+      throw new ApiError(409, 'conflict', 'Your application draft changed. Reload and try again.');
+    }
+    const application = {
+      id: nextId('org'),
+      status: 'PENDING',
+      version: 1,
+      application: { details: input },
+    };
+    const applications = submittedVendorApplications.get(db) ?? new Map();
+    applications.set(user.id, application);
+    submittedVendorApplications.set(db, applications);
+    drafts.delete(user.id);
+    return application;
   }),
 
   route('post', '/organizations/service-provider-applications', async ({ request }) => {
