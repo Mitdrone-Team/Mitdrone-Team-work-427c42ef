@@ -162,7 +162,6 @@ export function LoginForm() {
         onSuccess={() => {
           toast.success('Welcome back');
           router.replace(resolvePostAuthPath(next, cartCount));
-          router.refresh();
         }}
       />
       <p className="text-muted-foreground text-center text-sm">

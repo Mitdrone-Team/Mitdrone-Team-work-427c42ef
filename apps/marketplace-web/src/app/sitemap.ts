@@ -1,3 +1,5 @@
+import type { MetadataRoute } from 'next';
+
 import {
   getCategories,
   getContentPages,
@@ -8,8 +10,6 @@ import {
 } from '@/lib/data';
 import { contentHref } from '@/lib/nav-config';
 import { absoluteUrl } from '@/lib/seo';
-
-import type { MetadataRoute } from 'next';
 
 export const revalidate = 3600;
 

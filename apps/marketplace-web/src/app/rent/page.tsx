@@ -1,10 +1,10 @@
 import { Suspense } from 'react';
 
-import { ListingSkeleton } from '@/components/listing/listing-skeleton';
-import { ProductListing } from '@/components/listing/product-listing';
-
 import type { SearchParams } from '@/lib/query';
 import type { Metadata } from 'next';
+
+import { ListingSkeleton } from '@/components/listing/listing-skeleton';
+import { ProductListing } from '@/components/listing/product-listing';
 
 export const metadata: Metadata = {
   title: 'Rent a drone',

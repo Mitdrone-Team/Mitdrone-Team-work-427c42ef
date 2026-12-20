@@ -10,13 +10,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
-import { AddToCartButton } from '@/components/product/add-to-cart-button';
-import { Price } from '@/components/product/price';
-import { useCartStore } from '@/stores/cart';
-
 import { StatusPill } from './live-card';
 
 import type { LiveSession, Product } from '@mitdrone/types';
+
+import { AddToCartButton } from '@/components/product/add-to-cart-button';
+import { Price } from '@/components/product/price';
+import { useCartStore } from '@/stores/cart';
 
 /** Frontend-only: no real video. The player is a placeholder and chat is mocked with polling. */
 export function LiveRoom({

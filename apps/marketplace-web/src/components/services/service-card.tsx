@@ -3,9 +3,9 @@ import { formatMoney } from '@mitdrone/utils';
 import { BadgeCheck, MapPin } from 'lucide-react';
 import Link from 'next/link';
 
-import { RatingStars } from '@/components/product/rating-stars';
-
 import type { ServiceListing } from '@mitdrone/types';
+
+import { RatingStars } from '@/components/product/rating-stars';
 
 const MODEL: Record<ServiceListing['pricingModel'], string> = {
   per_hectare: '/ hectare',

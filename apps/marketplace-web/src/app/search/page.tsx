@@ -2,12 +2,12 @@ import { Badge } from '@mitdrone/ui';
 import Link from 'next/link';
 import { Suspense } from 'react';
 
+import type { SearchParams } from '@/lib/query';
+import type { Metadata } from 'next';
+
 import { ListingSkeleton } from '@/components/listing/listing-skeleton';
 import { ProductListing } from '@/components/listing/product-listing';
 import { getSearch } from '@/lib/data';
-
-import type { SearchParams } from '@/lib/query';
-import type { Metadata } from 'next';
 
 type Props = { searchParams: Promise<SearchParams> };
 const term = (sp: SearchParams) => (Array.isArray(sp['q']) ? sp['q'][0] : sp['q'])?.trim() ?? '';

@@ -45,7 +45,6 @@ export function RegisterVerification({ email, password, next }: RegisterVerifica
       verified = true;
       await login({ email, password });
       router.replace(landing);
-      router.refresh();
     } catch (submitError) {
       if (verified) {
         setError(

@@ -1,11 +1,11 @@
 import { BadgeCheck, MapPin } from 'lucide-react';
 import Link from 'next/link';
 
-import { RatingStars } from '@/components/product/rating-stars';
-import { getServices } from '@/lib/data';
-
 import type { VendorSummary } from '@mitdrone/types';
 import type { Metadata } from 'next';
+
+import { RatingStars } from '@/components/product/rating-stars';
+import { getServices } from '@/lib/data';
 
 export const revalidate = 60;
 export const metadata: Metadata = {

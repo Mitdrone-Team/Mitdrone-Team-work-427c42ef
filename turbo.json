@@ -17,7 +17,8 @@
         "NEXT_PUBLIC_ENABLE_MOCKS",
         "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY",
         "NEXT_PUBLIC_PAYSTACK_ENABLED",
-        "NEXTAUTH_SECRET"
+        "NEXTAUTH_SECRET",
+        "VENDOR_DASHBOARD_URL"
       ]
     },
     "lint": {

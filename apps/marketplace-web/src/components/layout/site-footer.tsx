@@ -1,8 +1,8 @@
 import Link from 'next/link';
 
-import { FOOTER_COLUMNS } from '@/lib/nav-config';
-
 import { Logo } from './logo';
+
+import { FOOTER_COLUMNS } from '@/lib/nav-config';
 
 export function SiteFooter() {
   return (

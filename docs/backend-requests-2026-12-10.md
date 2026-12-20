@@ -1,6 +1,6 @@
 # Backend requests — open items (updated 2026-12-11)
 
-Frontend status: all 69 live operations are routed and hooked (see
+Frontend status: all 80 live operations are routed and hooked (see
 `docs/backend-integration-matrix.md`, verified against
 <https://mitdrone.vercel.app/docs/openapi.json>). Mocks-on builds pass for all
 three apps; the live marketplace build completes with empty states for the
@@ -48,10 +48,11 @@ backend documentation/confirmation.
 
 ## P1 — missing domains (frontend is mock-only)
 
-Categories, manufacturers, search, product reviews, services/service
+Manufacturers, search, product reviews, services/service
 categories/service requests/quotes, CMS content pages, live sessions and
 messages (or confirm removed), profile update, addresses, notifications,
-referrals.
+referrals. Public categories and the public vendor directory are live at
+`/catalog/categories` and `/catalog/vendors[/{slug}]`.
 
 ## P2 — vendor/admin operations with no backend equivalent
 

@@ -1,8 +1,8 @@
+import type { Metadata } from 'next';
+
 import { Breadcrumbs } from '@/components/layout/breadcrumbs';
 import { LiveRoom } from '@/components/live/live-room';
 import { getLiveSession, getProduct } from '@/lib/data';
-
-import type { Metadata } from 'next';
 
 export const revalidate = 15;
 type Props = { params: Promise<{ id: string }> };

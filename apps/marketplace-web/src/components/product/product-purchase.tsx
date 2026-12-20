@@ -5,12 +5,12 @@ import { Minus, Plus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
-import { useCartStore } from '@/stores/cart';
-
 import { AddToCartButton } from './add-to-cart-button';
 import { Price } from './price';
 
 import type { Product } from '@mitdrone/types';
+
+import { useCartStore } from '@/stores/cart';
 
 export function ProductPurchase({ product }: { product: Product }) {
   const router = useRouter();

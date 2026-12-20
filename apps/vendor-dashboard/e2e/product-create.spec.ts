@@ -1,5 +1,23 @@
 import { expect, test } from '@playwright/test';
 
+test('login and register render the vendor branding image', async ({ page }) => {
+  for (const path of ['/seller/login', '/seller/register']) {
+    await page.goto(path);
+    const image = page.getByRole('img', { name: 'Vendor sign in' });
+    await expect(image).toBeVisible();
+    await expect
+      .poll(
+        () =>
+          image.evaluate((img) => {
+            const element = img as HTMLImageElement;
+            return element.complete && element.naturalWidth > 0;
+          }),
+        { message: `${path} should load its branding image` },
+      )
+      .toBe(true);
+  }
+});
+
 test('approved vendor submits a product for review', async ({ page }) => {
   await page.goto('/seller/login');
   await page.getByLabel('Email').fill('vendor@mitdrone.test');

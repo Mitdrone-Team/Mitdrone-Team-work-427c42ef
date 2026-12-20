@@ -20,12 +20,12 @@ import { formatMoney } from '@mitdrone/utils';
 import { differenceInCalendarDays, format } from 'date-fns';
 import { useState } from 'react';
 
-import { rentalQuote } from '@/lib/rental';
-
 import { Price } from './price';
 
 import type { Product } from '@mitdrone/types';
 import type { DateRange } from 'react-day-picker';
+
+import { rentalQuote } from '@/lib/rental';
 
 /** Rental booking mock: sends a request to the seller through the business quote endpoint. */
 export function RentalRequest({
