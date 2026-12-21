@@ -1,6 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import { GoogleSignIn } from '@mitdrone/auth';
 import { api, getErrorMessage, applyApiError } from '@mitdrone/sdk';
 import { registerSchema, type RegisterRequest, type RegistrationTerms } from '@mitdrone/types';
 import { Button, Form, RootError, TextField, toast } from '@mitdrone/ui';
@@ -246,6 +247,16 @@ export function RegisterForm() {
           )}
         </form>
       </Form>
+      {step !== 'account' && (
+        <GoogleSignIn
+          seller
+          registration={{
+            phone: form.watch('phone'),
+            acceptedTerms: form.watch('acceptedTerms'),
+            termsVersion: form.watch('termsVersion'),
+          }}
+        />
+      )}
 
       <p className="text-muted-foreground text-center text-sm">
         Already selling?{' '}

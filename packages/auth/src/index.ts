@@ -6,3 +6,4 @@ export * from './provider';
 export * from './roles';
 export * from './token-store';
 export * from './use-auth';
+export * from './google-sign-in';

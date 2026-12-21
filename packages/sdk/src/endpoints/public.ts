@@ -92,6 +92,16 @@ export const publicEndpoints = (c: ApiClient) => {
   const be = backendEndpoints(c);
   return {
     auth: {
+      googleAvailability: () =>
+        c.request<{ enabled: boolean }>('GET', routes.auth.googleAvailability, { auth: false }),
+      startGoogle: (body: {
+        intent: 'login' | 'register';
+        seller: boolean;
+        next?: string;
+        phone?: string;
+        acceptedTerms?: boolean;
+        termsVersion?: string;
+      }) => c.request<{ url: string }>('POST', routes.auth.googleStart, { auth: false, body }),
       registrationTerms: () =>
         c.request<RegistrationTerms>('GET', routes.auth.registrationTerms, { auth: false }),
       login: (body: LoginRequest) =>
