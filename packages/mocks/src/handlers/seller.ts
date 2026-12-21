@@ -36,11 +36,32 @@ const bankSchema = z.object({
 const settingsSchema = z
   .object({
     name: z.string().min(2),
+    type: z.enum([
+      'individual_seller',
+      'dealer',
+      'importer',
+      'manufacturer',
+      'service_provider',
+      'renter',
+    ]),
+    email: z.string().email(),
+    businessEmail: z.string().email(),
     description: z.string(),
     phone: z.string(),
     website: z.string(),
+    businessRegistrationType: z.enum(['registered_business', 'individual']),
+    addressLine1: z.string(),
+    addressLine2: z.string(),
     city: z.string(),
     state: z.string(),
+    country: z.string(),
+    postalCode: z.string(),
+    primaryContact: z.object({
+      fullName: z.string(),
+      role: z.string(),
+      email: z.string().email(),
+      phone: z.string(),
+    }),
     returnPolicy: z.string(),
     handlingDays: z.coerce.number().int().min(0).max(30),
   })

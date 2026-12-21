@@ -62,6 +62,8 @@ export function LoginForm() {
             <br />
             Pending approval: owner@newwave-aviation.mitdrone.test
             <br />
+            Unverified setup: verification-demo@mitdrone.test
+            <br />
             Password: Password123!
           </p>
           <div className="flex flex-wrap gap-2">
@@ -69,6 +71,7 @@ export function LoginForm() {
               ['Owner', 'vendor@mitdrone.test'],
               ['Staff', 'staff@mitdrone.test'],
               ['Pending', 'owner@newwave-aviation.mitdrone.test'],
+              ['Verification setup', 'verification-demo@mitdrone.test'],
             ].map(([label, email]) => (
               <Button
                 key={email}

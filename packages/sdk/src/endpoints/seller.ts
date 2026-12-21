@@ -55,7 +55,22 @@ export const sellerEndpoints = (c: ApiClient) => {
       body: Partial<
         Pick<
           Vendor,
-          'name' | 'description' | 'phone' | 'website' | 'city' | 'state' | 'returnPolicy'
+          | 'name'
+          | 'description'
+          | 'type'
+          | 'email'
+          | 'businessEmail'
+          | 'phone'
+          | 'website'
+          | 'businessRegistrationType'
+          | 'addressLine1'
+          | 'addressLine2'
+          | 'city'
+          | 'state'
+          | 'country'
+          | 'postalCode'
+          | 'primaryContact'
+          | 'returnPolicy'
         >
       > & { handlingDays?: number },
     ) => c.request<Vendor>('PATCH', routes.seller.settings, { ...p(v), body }),
