@@ -1,6 +1,6 @@
 'use client';
 
-import { GuestOnly } from '@mitdrone/auth';
+import { GuestOnly, useAuth } from '@mitdrone/auth';
 import { Skeleton } from '@mitdrone/ui';
 import Image from 'next/image';
 
@@ -9,6 +9,7 @@ import type { ReactNode } from 'react';
 import { Brand } from '@/components/layout/brand';
 
 export function AuthShell({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
   return (
     <div className="bg-background min-h-screen">
       <header className="container flex h-20 items-center px-4">
@@ -27,7 +28,10 @@ export function AuthShell({ children }: { children: ReactNode }) {
           />
         </div>
         <div className="mx-auto w-full max-w-md py-8">
-          <GuestOnly redirectTo="/dashboard" fallback={<Skeleton className="h-64 w-full" />}>
+          <GuestOnly
+            redirectTo={user?.role === 'customer' ? '/application' : '/dashboard'}
+            fallback={<Skeleton className="h-64 w-full" />}
+          >
             {children}
           </GuestOnly>
         </div>

@@ -46,9 +46,13 @@ export function VerifyEmailForm({ next }: { next?: string }) {
           Your email is verified. Sign in to continue.
         </p>
         <Button asChild className="w-full">
-          <Link href={next ? `/login?next=${encodeURIComponent(next)}` : '/login'}>
-            Continue to sign in
-          </Link>
+          {next === '/seller/application' || next === '/sell/apply' ? (
+            <a href="/seller/login?next=%2Fapplication">Continue to Seller Hub</a>
+          ) : (
+            <Link href={next ? `/login?next=${encodeURIComponent(next)}` : '/login'}>
+              Continue to sign in
+            </Link>
+          )}
         </Button>
       </div>
     );

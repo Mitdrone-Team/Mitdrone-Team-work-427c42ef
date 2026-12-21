@@ -168,6 +168,27 @@ export const backendEndpoints = (c: ApiClient) => ({
 
   /* ---------------------------------------------------------- organizations */
   organizations: {
+    vendorApplication: () =>
+      c.request<{
+        draft: { details: Record<string, unknown>; step: number; version: number } | null;
+        application:
+          | (Omit<ApplicationDto, 'acceptedTerms' | 'termsVersion'> & {
+              id: string;
+              version: number;
+              status: string;
+              reviewReason: string | null;
+              application: { details: Record<string, unknown> };
+            })
+          | null;
+      }>('GET', backendRoutes.organizations.vendorApplication),
+    saveVendorApplication: (body: {
+      details: Record<string, unknown>;
+      step: number;
+      version: number;
+    }) =>
+      c.request<{ version: number }>('PUT', backendRoutes.organizations.vendorApplication, {
+        body,
+      }),
     list: (query: { page?: number; limit?: number } = {}, options?: { signal?: AbortSignal }) =>
       c.request<unknown>('GET', backendRoutes.organizations.list, {
         query,

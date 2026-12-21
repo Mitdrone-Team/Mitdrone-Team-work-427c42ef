@@ -87,7 +87,7 @@ export function RegisterForm() {
           Resend verification email
         </Button>
         <Button asChild>
-          <a href="/verify-email?next=%2Fsell%2Fapply">Enter verification code</a>
+          <a href="/verify-email?next=%2Fseller%2Fapplication">Enter verification code</a>
         </Button>
       </div>
     );
