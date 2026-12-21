@@ -26,8 +26,8 @@ import {
 import { initials } from '@mitdrone/utils';
 import {
   BarChart3,
-  Boxes,
-  CalendarClock,
+  ChevronDown,
+  CircleHelp,
   ExternalLink,
   LayoutDashboard,
   LogOut,
@@ -37,8 +37,8 @@ import {
   PanelLeftOpen,
   Settings,
   ShoppingBag,
-  Wallet,
-  Wrench,
+  ShieldCheck,
+  Megaphone,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
@@ -50,29 +50,111 @@ import { useSidebarStore } from '@/stores/sidebar';
 
 export const NAV = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/products', label: 'Products', icon: Package },
   { href: '/orders', label: 'Orders', icon: ShoppingBag },
-  { href: '/inventory', label: 'Inventory', icon: Boxes },
-  { href: '/payouts', label: 'Payouts', icon: Wallet },
+  { href: '/products', label: 'Products', icon: Package },
+  { href: '/verification', label: 'Verification', icon: ShieldCheck },
+  { href: '/promotions', label: 'Promotions', icon: Megaphone },
   { href: '/analytics', label: 'Analytics', icon: BarChart3 },
-  { href: '/services', label: 'Services', icon: Wrench },
-  { href: '/rentals', label: 'Rentals', icon: CalendarClock },
   { href: '/settings', label: 'Settings', icon: Settings },
+  { href: '/help', label: 'Help & Support', icon: CircleHelp },
 ] as const;
 
 function SidebarNav({
   collapsed = false,
   onNavigate,
+  onLogout,
 }: {
   collapsed?: boolean;
   onNavigate?: () => void;
+  onLogout?: () => void;
 }) {
   const pathname = usePathname();
+  const [productsOpen, setProductsOpen] = useState(pathname.startsWith('/products'));
   return (
     <nav aria-label="Main">
       <ul className="space-y-1">
         {NAV.map(({ href, label, icon: Icon }) => {
           const active = pathname === href || pathname.startsWith(`${href}/`);
+          if (href === '/products')
+            return (
+              <li key={href}>
+                <div
+                  className={cn(
+                    'flex items-center rounded-md text-sm font-medium transition-colors',
+                    active
+                      ? 'bg-accent text-accent-foreground'
+                      : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                    collapsed && 'justify-center',
+                  )}
+                >
+                  <Link
+                    href={href}
+                    onClick={onNavigate}
+                    aria-current={active ? 'page' : undefined}
+                    title={collapsed ? label : undefined}
+                    className={cn(
+                      'flex min-w-0 flex-1 items-center gap-3 px-3 py-2',
+                      collapsed && 'justify-center px-2',
+                    )}
+                  >
+                    <Icon className="size-4 shrink-0" aria-hidden="true" />
+                    <span className={cn(collapsed && 'sr-only')}>{label}</span>
+                  </Link>
+                  {!collapsed && (
+                    <button
+                      type="button"
+                      aria-label={productsOpen ? 'Collapse product menu' : 'Expand product menu'}
+                      aria-expanded={productsOpen}
+                      onClick={() => setProductsOpen((open) => !open)}
+                      className="hover:bg-muted mr-2 rounded p-1"
+                    >
+                      <ChevronDown
+                        className={cn('size-4 transition-transform', !productsOpen && '-rotate-90')}
+                      />
+                    </button>
+                  )}
+                </div>
+                {!collapsed && productsOpen && (
+                  <ul className="ml-7 mt-1 space-y-1 border-l pl-3">
+                    {[
+                      ['/products', 'All Products'],
+                      ['/products', 'Manage Products'],
+                      ['/products/new', 'Add Products'],
+                      ['/products/bulk-upload', 'Bulk Upload'],
+                    ].map(([to, text], i) => (
+                      <li key={`${text}-${i}`}>
+                        <Link
+                          href={to ?? '/products'}
+                          onClick={onNavigate}
+                          aria-current={
+                            i === 2
+                              ? pathname === '/products/new'
+                                ? 'page'
+                                : undefined
+                              : i === 3
+                                ? pathname === '/products/bulk-upload'
+                                  ? 'page'
+                                  : undefined
+                                : pathname === '/products'
+                                  ? 'page'
+                                  : undefined
+                          }
+                          className={cn(
+                            'text-muted-foreground hover:bg-muted hover:text-foreground block rounded-md px-3 py-1.5 text-sm',
+                            ((i < 2 && pathname === '/products') ||
+                              (i === 2 && pathname === '/products/new') ||
+                              (i === 3 && pathname === '/products/bulk-upload')) &&
+                              'bg-accent/60 text-accent-foreground',
+                          )}
+                        >
+                          {text}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            );
           return (
             <li key={href}>
               <Link
@@ -95,6 +177,18 @@ function SidebarNav({
           );
         })}
       </ul>
+      <button
+        type="button"
+        onClick={onLogout}
+        className={cn(
+          'text-muted-foreground hover:bg-muted hover:text-foreground mt-3 flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium',
+          collapsed && 'justify-center px-2',
+        )}
+        title={collapsed ? 'Logout' : undefined}
+      >
+        <LogOut className="size-4" aria-hidden="true" />
+        <span className={cn(collapsed && 'sr-only')}>Logout</span>
+      </button>
     </nav>
   );
 }
@@ -145,7 +239,17 @@ function Chrome({ children }: { children: ReactNode }) {
           <Brand compact={collapsed} />
         </div>
         <div className="mt-4 flex-1 overflow-y-auto">
-          <SidebarNav collapsed={collapsed} />
+          <SidebarNav
+            collapsed={collapsed}
+            onLogout={async () => {
+              try {
+                await logout();
+                router.push('/login');
+              } catch {
+                toast.error('Could not sign out. Please try again.');
+              }
+            }}
+          />
         </div>
         <Button
           variant="ghost"
@@ -169,7 +273,18 @@ function Chrome({ children }: { children: ReactNode }) {
           <SheetHeader>
             <SheetTitle>Seller Hub</SheetTitle>
           </SheetHeader>
-          <SidebarNav onNavigate={() => setMobileOpen(false)} />
+          <SidebarNav
+            onNavigate={() => setMobileOpen(false)}
+            onLogout={async () => {
+              try {
+                await logout();
+                setMobileOpen(false);
+                router.push('/login');
+              } catch {
+                toast.error('Could not sign out. Please try again.');
+              }
+            }}
+          />
         </SheetContent>
       </Sheet>
 

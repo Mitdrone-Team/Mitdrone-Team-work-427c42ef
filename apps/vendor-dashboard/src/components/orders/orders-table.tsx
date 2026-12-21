@@ -4,9 +4,10 @@ import { useAuth } from '@mitdrone/auth';
 import { getErrorMessage, useDashboardOrders, useBulkOrders, useVendorOrders } from '@mitdrone/sdk';
 import {
   Button,
+  Card,
+  CardContent,
   ConfirmDialog,
   DataTable,
-  DataTableColumnHeader,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -23,8 +24,20 @@ import {
   toast,
   useDebouncedValue,
 } from '@mitdrone/ui';
-import { formatDate, formatMoney, ORDER_STATUS_LABELS } from '@mitdrone/utils';
-import { MoreHorizontal, Printer, Search, XCircle } from 'lucide-react';
+import { formatDateTime, formatMoney, ORDER_STATUS_LABELS } from '@mitdrone/utils';
+import {
+  CheckCircle2,
+  ChevronDown,
+  Clock3,
+  Filter,
+  MapPin,
+  Package,
+  Printer,
+  Search,
+  ShoppingCart,
+  XCircle,
+} from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -61,49 +74,97 @@ export function OrdersTable({
     ...(status ? { status: status as OrderStatus } : {}),
     ...(url.get('q') ? { q: url.get('q') as string } : {}),
   });
+  const totalSummary = useVendorOrders(v, { page: 1, pageSize: 1 });
+  const pendingSummary = useVendorOrders(v, { page: 1, pageSize: 1, status: 'pending' });
+  const deliveredSummary = useVendorOrders(v, { page: 1, pageSize: 1, status: 'delivered' });
+  const completedSummary = useVendorOrders(v, { page: 1, pageSize: 1, status: 'completed' });
+  const cancelledSummary = useVendorOrders(v, { page: 1, pageSize: 1, status: 'cancelled' });
   const orders = useBackend ? backend : mock;
+  const [dateRange, setDateRange] = useState('30');
+  const [actionableOnly, setActionableOnly] = useState(false);
+  const orderRows = orders.data?.data ?? [];
+  const cutoff = dateRange === 'all' ? 0 : Date.now() - Number(dateRange) * 24 * 60 * 60 * 1000;
+  const visibleOrders = orderRows.filter(
+    (order) =>
+      (!cutoff || new Date(order.createdAt).getTime() >= cutoff) &&
+      (!status || order.status === status) &&
+      (!actionableOnly || ['pending', 'paid', 'processing'].includes(order.status)) &&
+      (!url.get('q') ||
+        `${order.number} ${order.customerName} ${order.customerEmail} ${order.items.map((item) => item.title).join(' ')}`
+          .toLowerCase()
+          .includes((url.get('q') ?? '').toLowerCase())),
+  );
   const bulk = useBulkOrders(v ?? '');
   const [cancelIds, setCancelIds] = useState<{ ids: string[]; done: () => void }>();
 
   const columns = useMemo<ColumnDef<Order>[]>(
     () => [
       {
-        accessorKey: 'number',
-        header: ({ column }) => <DataTableColumnHeader column={column} title="Order" />,
+        id: 'rowNumber',
+        header: '#',
+        enableSorting: false,
         cell: ({ row }) => (
-          <Link href={`/orders/${row.original.id}`} className="font-medium hover:underline">
+          <Link
+            href={`/orders/${row.original.id}`}
+            className="before:text-foreground relative font-medium text-transparent before:content-[attr(data-row-number)] hover:before:underline"
+            aria-label={row.original.number}
+            data-row-number={String((url.page - 1) * 10 + row.index + 1).padStart(3, '0')}
+          >
             {row.original.number}
           </Link>
         ),
       },
       {
-        id: 'customer',
-        accessorFn: (o) => o.customerName,
-        header: 'Customer',
+        id: 'details',
+        header: 'Order Details',
+        accessorFn: (order) => order.items[0]?.title ?? order.number,
         cell: ({ row }) => (
-          <div>
-            <p className="font-medium">{row.original.customerName}</p>
-            <p className="text-muted-foreground text-xs">{row.original.customerEmail}</p>
+          <div className="flex min-w-[210px] items-center gap-3">
+            <span className="bg-muted relative size-12 shrink-0 overflow-hidden rounded-md border">
+              {row.original.items[0]?.imageUrl ? (
+                <Image
+                  src={row.original.items[0].imageUrl}
+                  alt=""
+                  fill
+                  sizes="48px"
+                  className="object-cover"
+                />
+              ) : (
+                <Package
+                  className="text-muted-foreground absolute inset-0 m-auto size-6"
+                  aria-hidden="true"
+                />
+              )}
+            </span>
+            <div className="min-w-0">
+              <p className="line-clamp-1 font-medium">
+                {row.original.items[0]?.title ?? `Order ${row.original.number}`}
+              </p>
+              <p className="text-muted-foreground text-xs">
+                Qty: {row.original.items.reduce((sum, item) => sum + item.quantity, 0)}
+              </p>
+            </div>
           </div>
         ),
       },
       {
-        id: 'date',
-        accessorFn: (o) => o.createdAt,
-        header: ({ column }) => <DataTableColumnHeader column={column} title="Date" />,
+        id: 'buyer',
+        accessorFn: (order) => order.customerName,
+        header: 'Buyer',
         cell: ({ row }) => (
-          <span className="whitespace-nowrap">{formatDate(row.original.createdAt)}</span>
+          <div className="min-w-[125px]">
+            <p className="font-medium">{row.original.customerName}</p>
+            <p className="text-muted-foreground flex items-center gap-1 text-xs">
+              <MapPin className="size-3.5" />
+              {row.original.shippingAddress.city}
+            </p>
+          </div>
         ),
       },
       {
-        id: 'items',
-        header: 'Items',
-        accessorFn: (o) => o.items.reduce((s, i) => s + i.quantity, 0),
-      },
-      {
-        id: 'total',
+        id: 'amount',
         accessorFn: (o) => o.total.amount,
-        header: ({ column }) => <DataTableColumnHeader column={column} title="Total" />,
+        header: 'Amount',
         cell: ({ row }) => formatMoney(row.original.total),
       },
       {
@@ -112,17 +173,31 @@ export function OrdersTable({
         cell: ({ row }) => <StatusBadge status={row.original.status} />,
       },
       {
+        id: 'date',
+        accessorFn: (o) => o.createdAt,
+        header: 'Date',
+        cell: ({ row }) => {
+          const [date, time] = formatDateTime(row.original.createdAt).split(', ');
+          return (
+            <span className="whitespace-nowrap text-xs">
+              <span className="block">{date}</span>
+              <span className="text-muted-foreground">{time}</span>
+            </span>
+          );
+        },
+      },
+      {
         id: 'actions',
-        header: () => <span className="sr-only">Actions</span>,
+        header: 'Action',
         cell: ({ row }) => (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
-                variant="ghost"
-                size="icon"
-                aria-label={`Actions for order ${row.original.number}`}
+                variant="outline"
+                size="sm"
+                aria-label={`View actions for order ${row.original.number}`}
               >
-                <MoreHorizontal />
+                View <ChevronDown />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
@@ -141,7 +216,7 @@ export function OrdersTable({
         ),
       },
     ],
-    [useBackend],
+    [url.page, useBackend],
   );
 
   if (orders.isError)
@@ -151,20 +226,53 @@ export function OrdersTable({
 
   return (
     <>
-      <PageHeader
-        title="Orders"
-        description={
-          useBackend
-            ? 'View paid orders for your organization.'
-            : 'Fulfil orders, update status and print packing slips.'
-        }
-      />
+      <PageHeader title="Orders" description="Manage your orders and keep track of your sales." />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          {
+            label: 'Total Orders',
+            value: totalSummary.data?.meta.total ?? orders.data?.meta.total ?? orderRows.length,
+            icon: ShoppingCart,
+            tone: 'text-primary',
+          },
+          {
+            label: 'Pending',
+            value: pendingSummary.data?.meta.total ?? 0,
+            icon: Clock3,
+            tone: 'text-amber-600',
+          },
+          {
+            label: 'Delivered',
+            value:
+              (deliveredSummary.data?.meta.total ?? 0) + (completedSummary.data?.meta.total ?? 0),
+            icon: CheckCircle2,
+            tone: 'text-emerald-600',
+          },
+          {
+            label: 'Cancelled',
+            value: cancelledSummary.data?.meta.total ?? 0,
+            icon: XCircle,
+            tone: 'text-rose-600',
+          },
+        ].map(({ label, value, icon: Icon, tone }) => (
+          <Card key={label}>
+            <CardContent className="flex min-h-[92px] items-center gap-3 p-4">
+              <Icon className={`${tone} size-8 shrink-0`} strokeWidth={1.8} aria-hidden="true" />
+              <span className="bg-border h-10 w-px shrink-0" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="text-2xl font-semibold leading-none">{value}</p>
+                <p className="text-muted-foreground mt-1 truncate text-sm">{label}</p>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
       <DataTable
         columns={columns}
-        data={orders.data?.data ?? []}
+        data={visibleOrders}
         isLoading={orders.isPending}
         searchable={false}
-        enableSelection={!useBackend}
+        enableSelection={false}
         getRowId={(o) => o.id}
         onRowClick={undefined}
         emptyTitle="No orders found"
@@ -176,39 +284,55 @@ export function OrdersTable({
           onPageChange: (page) => url.set({ page }),
         }}
         toolbar={
-          useBackend ? undefined : (
-            <div className="flex flex-1 flex-wrap items-center gap-2">
-              <div className="relative w-full sm:max-w-xs">
-                <Search
-                  className="text-muted-foreground pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2"
-                  aria-hidden="true"
-                />
-                <Input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search order, name or email"
-                  aria-label="Search orders"
-                  className="pl-9"
-                />
-              </div>
-              <Select
-                value={status ?? 'all'}
-                onValueChange={(val) => url.set({ status: val === 'all' ? null : val })}
-              >
-                <SelectTrigger aria-label="Filter by status" className="w-[170px]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All statuses</SelectItem>
-                  {Object.entries(ORDER_STATUS_LABELS).map(([value, label]) => (
-                    <SelectItem key={value} value={value}>
-                      {label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+          <div className="flex flex-1 flex-wrap items-center gap-2">
+            <div className="relative w-full sm:max-w-xs">
+              <Search
+                className="text-muted-foreground pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2"
+                aria-hidden="true"
+              />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search orders by ID, buyer or product..."
+                aria-label="Search orders"
+                className="pl-9"
+              />
             </div>
-          )
+            <Select
+              value={status ?? 'all'}
+              onValueChange={(val) => url.set({ status: val === 'all' ? null : val })}
+            >
+              <SelectTrigger aria-label="Filter by status" className="w-[170px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All statuses</SelectItem>
+                {Object.entries(ORDER_STATUS_LABELS).map(([value, label]) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={dateRange} onValueChange={setDateRange}>
+              <SelectTrigger aria-label="Filter by date range" className="w-[155px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="30">Last 30 days</SelectItem>
+                <SelectItem value="7">Last 7 days</SelectItem>
+                <SelectItem value="90">Last 90 days</SelectItem>
+                <SelectItem value="all">All time</SelectItem>
+              </SelectContent>
+            </Select>
+            <Button
+              variant={actionableOnly ? 'default' : 'outline'}
+              onClick={() => setActionableOnly((value) => !value)}
+              aria-pressed={actionableOnly}
+            >
+              <Filter /> Filter
+            </Button>
+          </div>
         }
         bulkActions={(rows, clear) => (
           <div className="flex flex-wrap gap-2">

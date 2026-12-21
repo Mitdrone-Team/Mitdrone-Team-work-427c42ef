@@ -175,6 +175,7 @@ export const VENDOR_DEFS: VendorDef[] = [
     0.1,
     'Suspended after repeated buyer complaints.',
   ],
+  ['verification-demo-store', 'Verification Demo Store', 'dealer', '', '', 'draft', 0.08, ''],
 ];
 
 export const vendorId = (n: number): string => makeId('ven', n, 2);
@@ -189,9 +190,14 @@ export function buildVendors(): Vendor[] {
         name,
         type,
         status,
-        description,
-        email: n === 1 ? 'vendor@mitdrone.test' : `owner@${slug}.mitdrone.test`,
-        phone: `0803${faker.string.numeric(7)}`,
+        description: n === 12 ? 'A new Mitdrone store completing its vendor setup.' : description,
+        email:
+          n === 1
+            ? 'vendor@mitdrone.test'
+            : n === 12
+              ? 'verification-demo@mitdrone.test'
+              : `owner@${slug}.mitdrone.test`,
+        phone: n === 12 ? '' : `0803${faker.string.numeric(7)}`,
         city,
         state,
         country: 'Nigeria',
@@ -202,19 +208,28 @@ export function buildVendors(): Vendor[] {
         commissionRate,
         ownerId: makeId('usr_ven', n, 2),
         shipping: {
-          handlingDays: 2,
+          handlingDays: n === 12 ? 0 : 2,
           flatRate: naira(8_500),
           freeShippingThreshold: naira(2_000_000),
           regions: ['Nationwide'],
         },
         returnPolicy:
           'Returns accepted within 7 days if the item is unused and in original packaging.',
-        bank: {
-          bankName: at(BANKS, n),
-          accountName: name,
-          accountNumber: `0${faker.string.numeric(9)}`,
-        },
-        kycStatus: status === 'pending_review' ? 'submitted' : 'verified',
+        ...(status === 'draft'
+          ? {}
+          : {
+              bank: {
+                bankName: at(BANKS, n),
+                accountName: name,
+                accountNumber: `0${faker.string.numeric(9)}`,
+              },
+            }),
+        kycStatus:
+          status === 'draft'
+            ? 'not_started'
+            : status === 'pending_review'
+              ? 'submitted'
+              : 'verified',
         createdAt: daysAgo(400 - n * 20),
         updatedAt: daysAgo(n),
       };
@@ -227,28 +242,31 @@ export function buildKyc(vendors: Vendor[]): VendorKYC[] {
     id: makeId('kyc', index + 1),
     vendorId: vendor.id,
     status: vendor.kycStatus,
-    legalName: `${vendor.name} Limited`,
-    registrationNumber: `RC ${1_000_000 + index * 7_919}`,
-    documents: [
-      {
-        type: 'cac_certificate',
-        fileName: 'cac-certificate.pdf',
-        url: '/placeholders/document.pdf',
-        uploadedAt: daysAgo(60),
-      },
-      {
-        type: 'government_id',
-        fileName: 'director-id.pdf',
-        url: '/placeholders/document.pdf',
-        uploadedAt: daysAgo(60),
-      },
-      {
-        type: 'ncaa_permit',
-        fileName: 'ncaa-permit.pdf',
-        url: '/placeholders/document.pdf',
-        uploadedAt: daysAgo(59),
-      },
-    ],
+    legalName: vendor.status === 'draft' ? '' : `${vendor.name} Limited`,
+    ...(vendor.status === 'draft' ? {} : { registrationNumber: `RC ${1_000_000 + index * 7_919}` }),
+    documents:
+      vendor.status === 'draft'
+        ? []
+        : [
+            {
+              type: 'cac_certificate',
+              fileName: 'cac-certificate.pdf',
+              url: '/placeholders/document.pdf',
+              uploadedAt: daysAgo(60),
+            },
+            {
+              type: 'government_id',
+              fileName: 'director-id.pdf',
+              url: '/placeholders/document.pdf',
+              uploadedAt: daysAgo(60),
+            },
+            {
+              type: 'ncaa_permit',
+              fileName: 'ncaa-permit.pdf',
+              url: '/placeholders/document.pdf',
+              uploadedAt: daysAgo(59),
+            },
+          ],
     ...(vendor.kycStatus === 'verified'
       ? { reviewedBy: 'usr_adm_02', reviewedAt: daysAgo(55) }
       : {}),

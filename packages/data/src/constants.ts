@@ -36,6 +36,12 @@ export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
     note: 'Pending approval. Use it to test onboarding and the admin approval flow.',
   },
   {
+    label: 'Vendor owner (Verification Demo Store)',
+    email: 'verification-demo@mitdrone.test',
+    role: 'vendor_owner',
+    note: 'New draft vendor. Starts at Shop Information with no business details or documents submitted.',
+  },
+  {
     label: 'Super admin',
     email: 'superadmin@mitdrone.test',
     role: 'super_admin',

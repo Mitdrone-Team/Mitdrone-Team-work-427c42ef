@@ -1,7 +1,7 @@
 import type { ID, ISODateString, Money, Timestamps } from './common';
 
 export type VendorType =
-  'individual_seller' | 'dealer' | 'manufacturer' | 'service_provider' | 'renter';
+  'individual_seller' | 'dealer' | 'importer' | 'manufacturer' | 'service_provider' | 'renter';
 
 export type VendorStatus = 'draft' | 'pending_review' | 'approved' | 'rejected' | 'suspended';
 export type KYCStatus = 'not_started' | 'in_progress' | 'submitted' | 'verified' | 'rejected';
@@ -19,7 +19,25 @@ export interface ShippingPolicy {
   regions: string[];
 }
 
-export type PublicVendor = Omit<Vendor, 'commissionRate' | 'bank'>;
+export type BusinessRegistrationType = 'registered_business' | 'individual';
+
+export interface PrimaryContact {
+  fullName: string;
+  role: string;
+  email: string;
+  phone: string;
+}
+
+export type PublicVendor = Omit<
+  Vendor,
+  | 'commissionRate'
+  | 'bank'
+  | 'businessEmail'
+  | 'primaryContact'
+  | 'addressLine1'
+  | 'addressLine2'
+  | 'postalCode'
+>;
 
 export interface Vendor extends Timestamps {
   id: ID;
@@ -31,8 +49,14 @@ export interface Vendor extends Timestamps {
   logoUrl?: string;
   bannerUrl?: string;
   email: string;
+  businessEmail?: string;
   phone?: string;
   website?: string;
+  businessRegistrationType?: BusinessRegistrationType;
+  addressLine1?: string;
+  addressLine2?: string;
+  postalCode?: string;
+  primaryContact?: PrimaryContact;
   city: string;
   state: string;
   country: string;

@@ -19,9 +19,12 @@ import {
   useBulkProducts,
   useDeleteProduct,
   useVendorProducts,
+  useCategories,
 } from '@mitdrone/sdk';
 import {
   Button,
+  Card,
+  CardContent,
   ConfirmDialog,
   DataTable,
   DataTableColumnHeader,
@@ -50,15 +53,23 @@ import {
   toast,
   useDebouncedValue,
 } from '@mitdrone/ui';
-import { formatMoney, formatRelative } from '@mitdrone/utils';
+import { formatDateTime, formatMoney } from '@mitdrone/utils';
 import {
   Archive,
   ArchiveRestore,
-  MoreHorizontal,
+  Box,
+  CheckCircle2,
+  ChevronDown,
+  CirclePause,
+  Download,
+  Filter,
   Pencil,
   Plus,
   Search,
+  Star,
   Trash2,
+  TriangleAlert,
+  type LucideIcon,
 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -130,6 +141,17 @@ function normalizeBackendOfferRow(raw: unknown): BackendOfferRow {
     amount = rawAmount / 100;
   }
   const mode = String(o.mode ?? prod.mode ?? 'SALE').toUpperCase();
+  const category =
+    prod.category && typeof prod.category === 'object'
+      ? (prod.category as { id?: unknown })
+      : undefined;
+  const categoryIds = Array.isArray(prod.categoryIds)
+    ? prod.categoryIds.map(String)
+    : typeof prod.categoryId === 'string'
+      ? [prod.categoryId]
+      : typeof category?.id === 'string'
+        ? [category.id]
+        : [];
   const now = new Date().toISOString();
   return {
     id: String(o.id ?? prod.id ?? ''),
@@ -143,7 +165,7 @@ function normalizeBackendOfferRow(raw: unknown): BackendOfferRow {
     status: offerStatusToProductStatus(o.status),
     vendorId: String(o.vendorId ?? prod.vendorId ?? ''),
     brand: String(prod.brand ?? ''),
-    categoryIds: [],
+    categoryIds,
     images,
     price: {
       amount,
@@ -251,8 +273,8 @@ function BackendOfferActions({ orgId, offer }: { orgId: string; offer: BackendOf
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label={`Actions for ${offer.title}`}>
-            <MoreHorizontal />
+          <Button variant="outline" size="sm" aria-label={`View actions for ${offer.title}`}>
+            View <ChevronDown />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
@@ -786,6 +808,7 @@ export function ProductTable({
   const v = propVendorId ?? user?.vendorId;
   const url = useUrlState();
   const [search, setSearch] = useState(url.get('q') ?? '');
+  const [lowStockOnly, setLowStockOnly] = useState(false);
   const debounced = useDebouncedValue(search, 350);
   const status = url.get('status');
   useEffect(() => {
@@ -800,6 +823,11 @@ export function ProductTable({
     ...(status ? { status: status as ProductStatus } : {}),
     ...(url.get('q') ? { q: url.get('q') as string } : {}),
   });
+  const allSummary = useVendorProducts(v, { page: 1, pageSize: 1 });
+  const activeSummary = useVendorProducts(v, { page: 1, pageSize: 1, status: 'active' });
+  const draftSummary = useVendorProducts(v, { page: 1, pageSize: 1, status: 'draft' });
+  const archivedSummary = useVendorProducts(v, { page: 1, pageSize: 1, status: 'archived' });
+  const pendingSummary = useVendorProducts(v, { page: 1, pageSize: 1, status: 'pending_review' });
   const products = backendData
     ? {
         data: backendData,
@@ -825,6 +853,24 @@ export function ProductTable({
           };
         })()
       : mock;
+  const categories = useCategories();
+  const categoryId = url.get('category');
+  const productList = Array.isArray(products.data) ? products.data : (products.data?.data ?? []);
+  const filteredProductList = productList.filter((product) => {
+    const categoryName =
+      categories.data?.find((c) => product.categoryIds.includes(c.id))?.name ?? '';
+    const query = url.get('q')?.toLowerCase();
+    return (
+      (!categoryId || product.categoryIds.includes(categoryId)) &&
+      (!useBackend || !status || product.status === status) &&
+      (!useBackend ||
+        !query ||
+        `${product.title} ${product.inventory.sku} ${categoryName}`.toLowerCase().includes(query))
+    );
+  });
+  const visibleProductList = lowStockOnly
+    ? filteredProductList.filter((p) => p.inventory.quantity <= p.inventory.lowStockThreshold)
+    : filteredProductList;
   const bulk = useBulkProducts(v ?? '');
   const del = useDeleteProduct(v ?? '');
   const [confirm, setConfirm] = useState<Confirm>();
@@ -851,6 +897,12 @@ export function ProductTable({
   const columns = useMemo<ColumnDef<Product>[]>(
     () => [
       {
+        id: 'rowNumber',
+        header: '#',
+        enableSorting: false,
+        cell: ({ row }) => (url.page - 1) * 10 + row.index + 1,
+      },
+      {
         id: 'product',
         accessorFn: (p) => p.title,
         header: ({ column }) => <DataTableColumnHeader column={column} title="Product" />,
@@ -870,25 +922,32 @@ export function ProductTable({
                 >
                   {p.title}
                 </Link>
-                <p className="text-muted-foreground text-xs">SKU {p.inventory.sku}</p>
+                <p className="text-muted-foreground line-clamp-1 text-xs">{p.shortDescription}</p>
               </div>
             </div>
           );
         },
       },
       {
-        accessorKey: 'status',
-        header: 'Status',
+        id: 'sku',
+        accessorFn: (p) => p.inventory.sku,
+        header: 'Seller SKU',
         cell: ({ row }) => (
-          <div className="space-y-1">
-            <StatusBadge status={row.original.status} />
-            {row.original.moderationNote ? (
-              <p className="text-muted-foreground max-w-[200px] text-xs">
-                {row.original.moderationNote}
-              </p>
-            ) : null}
-          </div>
+          <span className="whitespace-nowrap">{row.original.inventory.sku || '—'}</span>
         ),
+      },
+      {
+        id: 'category',
+        accessorFn: (p) => p.categoryIds[0] ?? '',
+        header: 'Category',
+        cell: ({ row }) => {
+          const category = categories.data?.find((c) => row.original.categoryIds.includes(c.id));
+          return (
+            <span className="rounded-full border px-3 py-1 text-xs">
+              {category?.name ?? 'Uncategorized'}
+            </span>
+          );
+        },
       },
       {
         id: 'price',
@@ -897,33 +956,57 @@ export function ProductTable({
         cell: ({ row }) => formatMoney(row.original.price),
       },
       {
+        id: 'subsidyPrice',
+        accessorFn: (p) => p.subsidyPrice?.amount ?? 0,
+        header: 'Subsidy Price',
+        cell: ({ row }) =>
+          row.original.subsidyPrice ? (
+            formatMoney(row.original.subsidyPrice)
+          ) : (
+            <span className="text-muted-foreground">—</span>
+          ),
+      },
+      {
         id: 'stock',
         accessorFn: (p) => p.inventory.quantity,
-        header: ({ column }) => <DataTableColumnHeader column={column} title="Stock" />,
+        header: 'Stock',
         cell: ({ row }) => {
           const p = row.original;
           const low = p.inventory.quantity <= p.inventory.lowStockThreshold;
           return (
-            <span className={low ? 'text-warning font-semibold' : ''}>
-              {p.inventory.quantity}
-              {low ? ' (low)' : ''}
-            </span>
+            <span className={low ? 'text-warning font-semibold' : ''}>{p.inventory.quantity}</span>
           );
         },
       },
       {
-        accessorKey: 'salesCount',
-        header: ({ column }) => <DataTableColumnHeader column={column} title="Sold" />,
+        accessorKey: 'status',
+        header: 'Status',
+        cell: ({ row }) => <StatusBadge status={row.original.status} />,
+      },
+      {
+        id: 'rating',
+        accessorFn: (p) => p.rating,
+        header: 'Rating',
+        cell: ({ row }) => (
+          <span className="inline-flex items-center gap-1 whitespace-nowrap">
+            <Star className="size-4 fill-amber-400 text-amber-500" aria-hidden="true" />
+            {row.original.rating ? row.original.rating.toFixed(1) : '—'}
+          </span>
+        ),
       },
       {
         id: 'updated',
         accessorFn: (p) => p.updatedAt,
         header: 'Updated',
-        cell: ({ row }) => (
-          <span className="text-muted-foreground whitespace-nowrap">
-            {formatRelative(row.original.updatedAt)}
-          </span>
-        ),
+        cell: ({ row }) => {
+          const [date, time] = formatDateTime(row.original.updatedAt).split(', ');
+          return (
+            <span className="whitespace-nowrap text-xs">
+              <span className="block">{date}</span>
+              <span className="text-muted-foreground">{time}</span>
+            </span>
+          );
+        },
       },
       {
         id: 'actions',
@@ -936,8 +1019,8 @@ export function ProductTable({
           return (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label={`Actions for ${p.title}`}>
-                  <MoreHorizontal />
+                <Button variant="outline" size="sm" aria-label={`View actions for ${p.title}`}>
+                  View <ChevronDown />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
@@ -972,26 +1055,22 @@ export function ProductTable({
         },
       },
     ],
-    [useBackend, v],
+    [categories.data, url.page, useBackend, v],
   );
 
-  let productList: Product[];
   let productMeta: { page: number; pageSize: number; total: number; totalPages: number };
   let productPending: boolean;
   let productError: boolean;
 
   if (Array.isArray(products)) {
-    productList = products;
     productMeta = { page: url.page, pageSize: 10, total: products.length, totalPages: 1 };
     productPending = false;
     productError = false;
   } else {
     const data = products.data;
     if (Array.isArray(data)) {
-      productList = data;
       productMeta = { page: url.page, pageSize: 10, total: data.length, totalPages: 1 };
     } else {
-      productList = data?.data ?? [];
       productMeta = data?.meta ?? { page: 1, pageSize: 10, total: 0, totalPages: 1 };
     }
     productPending = products.isPending;
@@ -1006,28 +1085,112 @@ export function ProductTable({
       />
     );
 
+  const summaryCards: { label: string; value: number; icon: LucideIcon; tone: string }[] = [
+    {
+      label: 'Total Products',
+      value: allSummary.data?.meta.total ?? productMeta.total,
+      icon: Box,
+      tone: 'text-primary',
+    },
+    {
+      label: 'Active',
+      value: activeSummary.data?.meta.total ?? 0,
+      icon: CheckCircle2,
+      tone: 'text-emerald-600',
+    },
+    {
+      label: 'Inactive',
+      value: (draftSummary.data?.meta.total ?? 0) + (archivedSummary.data?.meta.total ?? 0),
+      icon: CirclePause,
+      tone: 'text-muted-foreground',
+    },
+    {
+      label: 'Pending Review',
+      value: pendingSummary.data?.meta.total ?? 0,
+      icon: TriangleAlert,
+      tone: 'text-amber-600',
+    },
+  ];
+
   return (
     <>
       <PageHeader
         title="Products"
-        description="Everything you sell on Mitdrone."
-        actions={
-          <div className="flex gap-2">
-            {useBackend && v ? <CreateOfferButton orgId={v} /> : null}
-            <Button asChild>
-              <Link href="/products/new">
-                <Plus /> Add product
-              </Link>
-            </Button>
-          </div>
-        }
+        description="Manage your products and keep your catalogue up to date."
       />
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-stretch">
+        <div className="grid flex-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {summaryCards.map(({ label, value, icon: Icon, tone }) => (
+            <Card key={label}>
+              <CardContent className="flex min-h-[92px] items-center gap-3 p-4">
+                <Icon className={`${tone} size-8 shrink-0`} strokeWidth={1.8} aria-hidden="true" />
+                <span className="bg-border h-10 w-px shrink-0" aria-hidden="true" />
+                <div className="min-w-0">
+                  <p className="text-2xl font-semibold leading-none">{value}</p>
+                  <p className="text-muted-foreground mt-1 truncate text-sm">{label}</p>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 xl:shrink-0">
+          {useBackend && v ? <CreateOfferButton orgId={v} /> : null}
+          <Button asChild>
+            <Link href="/products/new">
+              <Plus /> Add Product
+            </Link>
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline">
+                <Download /> Export/Import <ChevronDown />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                onSelect={() => {
+                  const csv = [
+                    'Product,SKU,Category,Price,Stock,Status,Rating,Updated',
+                    ...productList.map((p) => {
+                      const category =
+                        categories.data?.find((c) => p.categoryIds.includes(c.id))?.name ?? '';
+                      return [
+                        p.title,
+                        p.inventory.sku,
+                        category,
+                        p.price.amount,
+                        p.inventory.quantity,
+                        p.status,
+                        p.rating,
+                        p.updatedAt,
+                      ]
+                        .map((value) => `"${String(value).replaceAll('"', '""')}"`)
+                        .join(',');
+                    }),
+                  ].join('\n');
+                  const objectUrl = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+                  const anchor = document.createElement('a');
+                  anchor.href = objectUrl;
+                  anchor.download = 'mitdrone-products.csv';
+                  anchor.click();
+                  URL.revokeObjectURL(objectUrl);
+                }}
+              >
+                Export current page as CSV
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="/products/bulk-upload">Import products from CSV</Link>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </div>
       <DataTable
         columns={columns}
-        data={productList}
+        data={visibleProductList}
         isLoading={productPending}
         searchable={false}
-        enableSelection
+        enableSelection={false}
         getRowId={(p) => p.id}
         emptyTitle="No products found"
         emptyDescription={
@@ -1051,11 +1214,27 @@ export function ProductTable({
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search by name, SKU or brand"
+                placeholder="Search products by name, SKU or category..."
                 aria-label="Search products"
                 className="pl-9"
               />
             </div>
+            <Select
+              value={categoryId ?? 'all'}
+              onValueChange={(val) => url.set({ category: val === 'all' ? null : val })}
+            >
+              <SelectTrigger aria-label="Filter by category" className="w-[180px]">
+                <SelectValue placeholder="All categories" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All categories</SelectItem>
+                {(categories.data ?? []).map((category) => (
+                  <SelectItem key={category.id} value={category.id}>
+                    {category.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <Select
               value={status ?? 'all'}
               onValueChange={(val) => url.set({ status: val === 'all' ? null : val })}
@@ -1071,6 +1250,14 @@ export function ProductTable({
                 ))}
               </SelectContent>
             </Select>
+            <Button
+              variant={lowStockOnly ? 'default' : 'outline'}
+              onClick={() => setLowStockOnly((value) => !value)}
+              aria-pressed={lowStockOnly}
+            >
+              <Filter />
+              Filter
+            </Button>
           </div>
         }
         bulkActions={(rows, clear) => (
