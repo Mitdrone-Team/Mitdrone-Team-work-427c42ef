@@ -26,6 +26,8 @@ Each app has a `.env.example`. Copy the relevant file to that app's `.env.local`
 
 Run `npm run build` and `npm start` on the storefront service. The start command serves the marketplace and Seller Hub on the same public origin. Seller pages and assets are routed under `/seller`, with the Seller Hub listening privately on port 3001. Set `NEXT_PUBLIC_APP_URL` to the public storefront origin and let the marketplace listen on Railway's `PORT`.
 
+On Vercel, set `VENDOR_DASHBOARD_URL` to the Seller Hub deployment origin (or origin + `/seller`) so the `/seller` rewrite can reach it; the marketplace build fails on Vercel when this variable is missing.
+
 ## Demo accounts
 
 All seeded accounts use `Password123!`.

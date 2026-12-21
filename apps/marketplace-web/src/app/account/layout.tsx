@@ -1,7 +1,7 @@
-import { AccountShell } from '@/components/account/account-shell';
-
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+
+import { AccountShell } from '@/components/account/account-shell';
 
 export const metadata: Metadata = {
   title: { default: 'My account', template: '%s | My account' },

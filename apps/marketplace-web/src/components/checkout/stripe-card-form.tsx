@@ -5,9 +5,9 @@ import { CardElement, Elements, useElements, useStripe } from '@stripe/react-str
 import { loadStripe } from '@stripe/stripe-js';
 import { useMemo, useState } from 'react';
 
-import { env } from '@/lib/env';
-
 import type { PaymentMethodInput } from './payment-types';
+
+import { env } from '@/lib/env';
 
 function Inner({
   onSubmit,

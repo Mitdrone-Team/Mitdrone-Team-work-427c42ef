@@ -12,11 +12,11 @@ import { formatDate, formatMoney } from '@mitdrone/utils';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
-import { FilterBar } from '@/components/common/filter-bar';
-import { useUrlState } from '@/lib/url';
-
 import type { Dispute, DisputeStatus } from '@mitdrone/types';
 import type { ColumnDef } from '@tanstack/react-table';
+
+import { FilterBar } from '@/components/common/filter-bar';
+import { useUrlState } from '@/lib/url';
 
 const STATUSES: [DisputeStatus, string][] = [
   ['open', 'Open'],

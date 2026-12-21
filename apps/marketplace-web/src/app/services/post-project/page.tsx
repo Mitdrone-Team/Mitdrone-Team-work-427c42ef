@@ -1,10 +1,10 @@
 import { Suspense } from 'react';
 
+import type { Metadata } from 'next';
+
 import { Breadcrumbs } from '@/components/layout/breadcrumbs';
 import { PostProjectForm } from '@/components/services/post-project-form';
 import { getServiceCategories } from '@/lib/data';
-
-import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'Post a project',

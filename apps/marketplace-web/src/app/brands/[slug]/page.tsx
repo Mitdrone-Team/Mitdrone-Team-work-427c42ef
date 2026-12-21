@@ -1,13 +1,13 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
 
+import type { SearchParams } from '@/lib/query';
+import type { Metadata } from 'next';
+
 import { Breadcrumbs } from '@/components/layout/breadcrumbs';
 import { ListingSkeleton } from '@/components/listing/listing-skeleton';
 import { ProductListing } from '@/components/listing/product-listing';
 import { getManufacturer } from '@/lib/data';
-
-import type { SearchParams } from '@/lib/query';
-import type { Metadata } from 'next';
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<SearchParams> };
 

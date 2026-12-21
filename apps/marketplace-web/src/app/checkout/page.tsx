@@ -1,6 +1,6 @@
-import { CheckoutGuard } from '@/components/checkout/checkout-guard';
-
 import type { Metadata } from 'next';
+
+import { CheckoutGuard } from '@/components/checkout/checkout-guard';
 
 export const metadata: Metadata = { title: 'Checkout', robots: { index: false } };
 

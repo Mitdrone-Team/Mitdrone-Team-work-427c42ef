@@ -1,6 +1,6 @@
-import { PayoutsTable } from '@/components/payouts/payouts-table';
-
 import type { Metadata } from 'next';
+
+import { PayoutsTable } from '@/components/payouts/payouts-table';
 
 export const metadata: Metadata = { title: 'Payouts' };
 

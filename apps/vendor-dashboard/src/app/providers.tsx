@@ -11,7 +11,6 @@ import type { ReactNode } from 'react';
 
 import { env } from '@/lib/env';
 
-
 export function Providers({ children }: { children: ReactNode }) {
   return (
     <ThemeProvider>

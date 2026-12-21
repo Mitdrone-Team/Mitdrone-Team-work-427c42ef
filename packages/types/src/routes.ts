@@ -26,7 +26,7 @@ export const routes = {
     products: '/catalog/products',
     product: '/catalog/products/:id',
     productReviews: '/catalog/products/:id/reviews',
-    categories: '/categories',
+    categories: '/catalog/categories',
     vendors: '/catalog/vendors',
     vendor: '/catalog/vendors/:slug',
     manufacturers: '/manufacturers',

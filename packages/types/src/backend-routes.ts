@@ -49,6 +49,9 @@ export const backendRoutes = {
   catalog: {
     offers: '/catalog/offers',
     products: '/catalog/products',
+    vendors: '/catalog/vendors',
+    vendor: (slug: string) => `/catalog/vendors/${slug}`,
+    categories: '/catalog/categories',
     availability: (offerId: string) => `/catalog/offers/${offerId}/availability`,
     offerImages: (offerId: string) => `/catalog/offers/${offerId}/images`,
     productImages: (productId: string) => `/catalog/products/${productId}/images`,

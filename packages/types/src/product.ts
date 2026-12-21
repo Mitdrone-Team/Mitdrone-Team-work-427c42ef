@@ -65,6 +65,8 @@ export interface Product extends Timestamps {
   categoryIds: ID[];
   images: ProductImage[];
   price: Money;
+  /** Optional marketplace subsidy price, when a funded discount applies. */
+  subsidyPrice?: Money;
   compareAtPrice?: Money;
   rental?: RentalPricing;
   variants: Variant[];

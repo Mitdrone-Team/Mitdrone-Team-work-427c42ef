@@ -1,6 +1,6 @@
-import { RentalsComingSoon } from '@/components/services/rentals-coming-soon';
-
 import type { Metadata } from 'next';
+
+import { RentalsComingSoon } from '@/components/services/rentals-coming-soon';
 
 export const metadata: Metadata = { title: 'Rentals' };
 

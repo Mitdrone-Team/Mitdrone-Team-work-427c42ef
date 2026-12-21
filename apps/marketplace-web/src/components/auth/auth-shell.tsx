@@ -17,7 +17,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
       <div className="container grid min-h-[calc(100vh-5rem)] items-center gap-10 py-6 lg:grid-cols-2 lg:gap-16 lg:py-10">
         <div className="bg-muted relative h-[220px] overflow-hidden rounded-3xl lg:h-auto lg:min-h-[620px]">
           <Image
-            src="/login image.jpeg"
+            src="/login-image.jpeg"
             alt="Mitdrone login"
             fill
             priority

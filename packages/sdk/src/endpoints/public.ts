@@ -1,4 +1,5 @@
 import {
+  backendRoutes,
   routes,
   type Address,
   type AddressInput,
@@ -313,7 +314,7 @@ export const publicEndpoints = (c: ApiClient) => {
           ...options,
         }),
       categories: (query: { group?: Category['group'] } = {}, options?: RequestOptions) =>
-        c.request<Category[]>('GET', routes.catalog.categories, { query, ...options }),
+        c.request<Category[]>('GET', backendRoutes.catalog.categories, { query, ...options }),
       vendors: async (
         query: PageParams & { type?: string; state?: string } = {},
         options?: RequestOptions,
@@ -321,7 +322,7 @@ export const publicEndpoints = (c: ApiClient) => {
         const page = query.page ?? 1;
         const limit = query.pageSize ?? 20;
         const list = (page: number, limit: number) =>
-          c.request<unknown>('GET', routes.catalog.vendors, {
+          c.request<unknown>('GET', backendRoutes.catalog.vendors, {
             ...options,
             auth: false,
             query: { page, limit },
@@ -353,11 +354,15 @@ export const publicEndpoints = (c: ApiClient) => {
         return { ...result, data: result.data.map(transformOrganizationToVendor) };
       },
       vendor: async (slug: string, options?: RequestOptions) => {
-        const vendor = await c.request<Record<string, unknown>>('GET', routes.catalog.vendor, {
-          ...options,
-          auth: false,
-          params: { slug },
-        });
+        const vendor = await c.request<Record<string, unknown>>(
+          'GET',
+          backendRoutes.catalog.vendor(slug),
+          {
+            ...options,
+            auth: false,
+            params: { slug },
+          },
+        );
         return transformOrganizationToVendor(vendor);
       },
       manufacturers: (query: PageParams & { nigerian?: boolean } = {}, options?: RequestOptions) =>

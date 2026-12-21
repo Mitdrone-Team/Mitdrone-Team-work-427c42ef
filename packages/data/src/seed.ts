@@ -162,6 +162,7 @@ function mapVendorTypeToBusinessType(
     case 'individual_seller':
       return 'INDIVIDUAL_SELLER';
     case 'dealer':
+    case 'importer':
       return 'DISTRIBUTOR';
     case 'manufacturer':
       return 'MANUFACTURER';

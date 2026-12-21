@@ -1,6 +1,6 @@
-import { ProjectsView } from '@/components/account/projects-view';
-
 import type { Metadata } from 'next';
+
+import { ProjectsView } from '@/components/account/projects-view';
 
 export const metadata: Metadata = { title: 'My projects' };
 

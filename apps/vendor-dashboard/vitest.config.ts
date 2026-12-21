@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 
 import { defineConfig } from 'vitest/config';
+
 import { workspaceAliases } from '../../packages/config/vitest-aliases';
 
 export default defineConfig({

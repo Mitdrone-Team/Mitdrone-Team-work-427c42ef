@@ -39,7 +39,16 @@ export function publicOrder(order: Order): Omit<Order, 'commission'> {
 
 /** Buyer-facing vendor responses include public business details. */
 export function publicVendor(vendor: Vendor): PublicVendor {
-  const { bank: _bank, commissionRate: _commission, ...rest } = vendor;
+  const {
+    bank: _bank,
+    commissionRate: _commission,
+    businessEmail: _businessEmail,
+    primaryContact: _primaryContact,
+    addressLine1: _addressLine1,
+    addressLine2: _addressLine2,
+    postalCode: _postalCode,
+    ...rest
+  } = vendor;
   return rest;
 }
 

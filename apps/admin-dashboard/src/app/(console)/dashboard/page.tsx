@@ -1,7 +1,7 @@
+import type { Metadata } from 'next';
+
 import { Overview } from '@/components/dashboard/overview';
 import { getAdminBackendHealthLive, getAdminBackendHealthReady } from '@/lib/backend-data';
-
-import type { Metadata } from 'next';
 
 export const metadata: Metadata = { title: 'Dashboard' };
 
