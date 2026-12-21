@@ -9,6 +9,8 @@ export const API_PREFIX = '/api/v1';
 export const routes = {
   auth: {
     registrationTerms: '/auth/registration-terms',
+    googleAvailability: '/auth/google/availability',
+    googleStart: '/auth/google/start',
     login: '/auth/login',
     register: '/auth/register',
     verifyEmail: '/auth/verify-email',
