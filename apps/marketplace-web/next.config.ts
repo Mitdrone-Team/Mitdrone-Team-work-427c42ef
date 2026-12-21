@@ -1,25 +1,24 @@
 import type { NextConfig } from 'next';
 
-const vendorDashboardUrl = process.env.VENDOR_DASHBOARD_URL ?? 'http://127.0.0.1:3001';
-const vendorBasePath = /\/seller\/?$/.test(vendorDashboardUrl) ? '' : '/seller';
-
-if (process.env.VERCEL && !process.env.VENDOR_DASHBOARD_URL) {
-  throw new Error(
-    'VENDOR_DASHBOARD_URL must be set on Vercel (origin, or origin + /seller). ' +
-      'The /seller rewrite targets the Seller Hub deployment.',
-  );
-}
+// The Seller Hub can be developed locally before its first deployment. On
+// Vercel, leave /seller unrouted until its public deployment URL is configured.
+const vendorDashboardUrl =
+  process.env.VENDOR_DASHBOARD_URL ?? (process.env.VERCEL ? undefined : 'http://127.0.0.1:3001');
+const vendorBasePath =
+  vendorDashboardUrl && /\/seller\/?$/.test(vendorDashboardUrl) ? '' : '/seller';
 
 const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   async rewrites() {
-    return [
-      {
-        source: '/seller/:path*',
-        destination: `${vendorDashboardUrl}${vendorBasePath}/:path*`,
-      },
-    ];
+    return vendorDashboardUrl
+      ? [
+          {
+            source: '/seller/:path*',
+            destination: `${vendorDashboardUrl}${vendorBasePath}/:path*`,
+          },
+        ]
+      : [];
   },
   images: {
     remotePatterns: [
