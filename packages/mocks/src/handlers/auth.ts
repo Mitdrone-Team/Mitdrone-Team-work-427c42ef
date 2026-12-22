@@ -14,6 +14,7 @@ import { ApiError, readBody, requireUser, route } from '../http';
 import { issueTokens } from '../tokens';
 
 export const authHandlers = [
+  route('get', routes.auth.googleAvailability, () => ({ enabled: false })),
   route('get', routes.auth.registrationTerms, () => ({
     buyer: 'v1',
     vendor: 'v1',

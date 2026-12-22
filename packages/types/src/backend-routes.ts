@@ -30,6 +30,7 @@ export const backendRoutes = {
     changePassword: '/auth/change-password',
   },
   organizations: {
+    vendorApplication: '/organizations/vendor-application',
     list: '/organizations',
     detail: (id: string) => `/organizations/${id}`,
     applications: '/organizations/applications',

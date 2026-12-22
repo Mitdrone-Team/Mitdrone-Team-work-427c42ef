@@ -1,7 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useAuth } from '@mitdrone/auth';
+import { GoogleSignIn, useAuth } from '@mitdrone/auth';
 import { applyApiError } from '@mitdrone/sdk';
 import { loginSchema, type LoginRequest } from '@mitdrone/types';
 import { Button, Form, RootError, TextField, toast } from '@mitdrone/ui';
@@ -54,6 +54,7 @@ export function LoginForm() {
           </Button>
         </form>
       </Form>
+      <GoogleSignIn seller />
       {env.NEXT_PUBLIC_ENABLE_MOCKS === 'true' ? (
         <div className="space-y-2 rounded-lg border border-dashed p-3 text-sm">
           <p className="font-medium">Demo accounts</p>

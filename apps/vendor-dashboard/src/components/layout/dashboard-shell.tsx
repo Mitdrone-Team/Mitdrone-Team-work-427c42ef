@@ -414,7 +414,7 @@ function Chrome({ children }: { children: ReactNode }) {
             <span className="flex-1">{banner}</span>
             {vendor?.status !== 'suspended' ? (
               <Button asChild size="sm" variant="outline">
-                <Link href="/onboarding">
+                <Link href={vendor?.status === 'pending_review' ? '/application' : '/onboarding'}>
                   {vendor?.status === 'pending_review' ? 'View status' : 'Continue setup'}
                 </Link>
               </Button>

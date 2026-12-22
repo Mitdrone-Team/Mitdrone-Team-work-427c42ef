@@ -17,7 +17,7 @@ export function Providers({ children }: { children: ReactNode }) {
       <QueryClientProvider client={getQueryClient()}>
         <AuthProvider
           storageKey="mitdrone.vendor"
-          allowedRoles={['vendor_owner', 'vendor_staff']}
+          allowedRoles={['vendor_owner', 'vendor_staff', 'customer']}
           mockMode={env.NEXT_PUBLIC_ENABLE_MOCKS === 'true'}
         >
           <TooltipProvider delayDuration={200}>

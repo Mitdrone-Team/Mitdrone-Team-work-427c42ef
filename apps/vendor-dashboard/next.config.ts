@@ -3,7 +3,7 @@ import type { NextConfig } from 'next';
 const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  basePath: '/seller',
+  ...(process.env.VERCEL === '1' ? {} : { basePath: '/seller' }),
   images: {
     remotePatterns: [
       {
