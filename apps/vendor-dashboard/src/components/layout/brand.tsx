@@ -1,7 +1,13 @@
 import Image from 'next/image';
 import Link from 'next/link';
 
-export function Brand({ compact = false }: { compact?: boolean }) {
+export function Brand({
+  compact = false,
+  logoClassName = 'size-8',
+}: {
+  compact?: boolean;
+  logoClassName?: string;
+}) {
   return (
     <Link
       href="/dashboard"
@@ -13,7 +19,7 @@ export function Brand({ compact = false }: { compact?: boolean }) {
         alt="Mitdrone"
         width={1230}
         height={1278}
-        className="size-8 object-contain"
+        className={`${logoClassName} object-contain`}
         priority
       />
       {compact ? null : (

@@ -13,7 +13,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
   return (
     <div className="bg-background min-h-screen">
       <header className="container flex h-20 items-center px-4">
-        <Brand compact />
+        <Brand compact logoClassName="size-12" />
       </header>
       <div className="container grid min-h-[calc(100vh-5rem)] items-center gap-10 py-6 lg:grid-cols-[1.15fr_1fr] lg:gap-16 lg:py-10">
         <div className="bg-muted relative aspect-[4/3] w-full overflow-hidden rounded-3xl">
