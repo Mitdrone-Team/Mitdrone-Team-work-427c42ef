@@ -1,10 +1,11 @@
 'use client';
 
-import { ROLE_LABELS, RequireAuth, useAuth } from '@mitdrone/auth';
-import { api, useVendorSettings } from '@mitdrone/sdk';
+import { RequireAuth, useAuth } from '@mitdrone/auth';
+import { api, useMarkNotificationRead, useNotifications, useVendorSettings } from '@mitdrone/sdk';
 import {
   Avatar,
   AvatarFallback,
+  AvatarImage,
   Badge,
   Button,
   DropdownMenu,
@@ -26,6 +27,7 @@ import {
 import { initials } from '@mitdrone/utils';
 import {
   BarChart3,
+  Bell,
   ChevronDown,
   CircleHelp,
   ExternalLink,
@@ -206,6 +208,10 @@ function Chrome({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { collapsed, toggleCollapsed, mobileOpen, setMobileOpen } = useSidebarStore();
   const vendor = useVendorSettings(user?.vendorId).data;
+  const notificationsQuery = useNotifications({ page: 1, pageSize: 5 }, { enabled: Boolean(user) });
+  const markNotificationRead = useMarkNotificationRead();
+  const notifications = notificationsQuery.data?.data ?? [];
+  const unreadNotifications = notifications.filter((notification) => !notification.read).length;
   const [backendHealth, setBackendHealth] = useState<
     { status?: string; service?: string } | undefined
   >(undefined);
@@ -327,42 +333,76 @@ function Chrome({ children }: { children: ReactNode }) {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="rounded-full"
-                    aria-label="Account menu"
+                    className="relative rounded-full"
+                    aria-label={`Notifications${unreadNotifications ? `, ${unreadNotifications} unread` : ''}`}
                   >
-                    <Avatar className="size-8">
-                      <AvatarFallback>{initials(user.name)}</AvatarFallback>
-                    </Avatar>
+                    <Bell className="size-5" />
+                    {unreadNotifications > 0 ? (
+                      <span className="bg-destructive absolute right-1 top-1 size-2 rounded-full" />
+                    ) : null}
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
-                  <DropdownMenuLabel>
-                    <span className="block truncate">{user.name}</span>
-                    <span className="text-muted-foreground block text-xs font-normal">
-                      {ROLE_LABELS[user.role]}
-                    </span>
-                  </DropdownMenuLabel>
-                  <DropdownMenuItem asChild>
-                    <Link href="/settings">
-                      <Settings /> Settings
-                    </Link>
-                  </DropdownMenuItem>
+                <DropdownMenuContent align="end" className="w-80">
+                  <DropdownMenuLabel>Notifications</DropdownMenuLabel>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onSelect={async () => {
-                      try {
-                        await logout();
-                        toast.success('Signed out');
-                        router.push('/login');
-                      } catch {
-                        toast.error('Could not sign out. Please try again.');
-                      }
-                    }}
-                  >
-                    <LogOut /> Sign out
-                  </DropdownMenuItem>
+                  {notificationsQuery.isPending ? (
+                    <div className="text-muted-foreground px-2 py-3 text-sm">
+                      Loading notifications…
+                    </div>
+                  ) : notifications.length ? (
+                    notifications.map((notification) => (
+                      <DropdownMenuItem
+                        key={notification.id}
+                        asChild={Boolean(notification.href)}
+                        onSelect={() => {
+                          if (!notification.read) markNotificationRead.mutate(notification.id);
+                        }}
+                        className={cn(
+                          'items-start whitespace-normal',
+                          !notification.read && 'bg-accent/40',
+                        )}
+                      >
+                        {notification.href ? (
+                          <Link href={notification.href}>
+                            <span className="min-w-0">
+                              <span className="block font-medium">{notification.title}</span>
+                              <span className="text-muted-foreground line-clamp-2 block text-xs font-normal">
+                                {notification.body}
+                              </span>
+                            </span>
+                          </Link>
+                        ) : (
+                          <span className="min-w-0">
+                            <span className="block font-medium">{notification.title}</span>
+                            <span className="text-muted-foreground line-clamp-2 block text-xs font-normal">
+                              {notification.body}
+                            </span>
+                          </span>
+                        )}
+                      </DropdownMenuItem>
+                    ))
+                  ) : (
+                    <div className="text-muted-foreground px-2 py-3 text-sm">
+                      You’re all caught up.
+                    </div>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
+            ) : null}
+            {user ? (
+              <Link
+                href="/settings"
+                aria-label="Open vendor profile"
+                className="hover:bg-muted focus-visible:ring-ring flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 outline-none focus-visible:ring-2"
+              >
+                <Avatar className="size-9 border">
+                  {vendor?.logoUrl ? <AvatarImage src={vendor.logoUrl} alt="" /> : null}
+                  <AvatarFallback>{initials(vendor?.name ?? user.name)}</AvatarFallback>
+                </Avatar>
+                <span className="hidden max-w-40 truncate text-sm font-medium sm:inline">
+                  {vendor?.name ?? user.name}
+                </span>
+              </Link>
             ) : null}
           </div>
         </header>

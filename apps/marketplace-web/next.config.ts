@@ -1,24 +1,23 @@
 import type { NextConfig } from 'next';
 
-// The Seller Hub can be developed locally before its first deployment. On
-// Vercel, leave /seller unrouted until its public deployment URL is configured.
+// Local Seller Hub routes live under /seller; the Vercel deployment is served at root.
 const vendorDashboardUrl =
-  process.env.VENDOR_DASHBOARD_URL ?? (process.env.VERCEL ? undefined : 'http://127.0.0.1:3001');
-const vendorBasePath =
-  vendorDashboardUrl && /\/seller\/?$/.test(vendorDashboardUrl) ? '' : '/seller';
+  process.env.VENDOR_DASHBOARD_URL ??
+  (process.env.VERCEL
+    ? 'https://mitdrone-team-work-427c42ef-seven.vercel.app'
+    : 'http://127.0.0.1:3001/seller');
+const vendorDashboardBase = vendorDashboardUrl.replace(/\/+$/, '');
 
 const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   async rewrites() {
-    return vendorDashboardUrl
-      ? [
-          {
-            source: '/seller/:path*',
-            destination: `${vendorDashboardUrl}${vendorBasePath}/:path*`,
-          },
-        ]
-      : [];
+    return [
+      {
+        source: '/seller/:path*',
+        destination: `${vendorDashboardBase}/:path*`,
+      },
+    ];
   },
   images: {
     remotePatterns: [
