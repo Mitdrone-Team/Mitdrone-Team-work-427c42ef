@@ -5,10 +5,15 @@ import type { Metadata } from 'next';
 
 import { ListingSkeleton } from '@/components/listing/listing-skeleton';
 import { ProductListing } from '@/components/listing/product-listing';
+import { env } from '@/lib/env';
+
+const demo = env.NEXT_PUBLIC_ENABLE_MOCKS === 'true';
 
 export const metadata: Metadata = {
-  title: 'Offers and deals',
-  description: 'Deals of the week on drones and accessories.',
+  title: demo ? 'Offers and deals' : 'Sale offers',
+  description: demo
+    ? 'Deals of the week on drones and accessories.'
+    : 'Browse equipment for sale from verified sellers.',
 };
 
 export default async function OffersPage({
@@ -20,10 +25,9 @@ export default async function OffersPage({
     <Suspense fallback={<ListingSkeleton />}>
       <ProductListing
         searchParams={await searchParams}
-        title="Deals of the Week"
-        description="Limited-time prices from verified sellers. When they are gone, they are gone."
-        fixed={{ deal: true }}
-        offers="SALE"
+        title={demo ? 'Deals of the Week' : 'Sale offers'}
+        description={metadata.description ?? undefined}
+        fixed={{ listingType: 'sale', ...(demo ? { deal: true } : {}) }}
       />
     </Suspense>
   );

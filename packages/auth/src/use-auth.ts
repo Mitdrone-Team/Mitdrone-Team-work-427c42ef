@@ -14,7 +14,7 @@ export interface AuthContextValue extends AuthState {
   isRestoring: boolean;
   login: (credentials: LoginRequest) => Promise<User>;
   register: (input: RegisterRequest) => Promise<void>;
-  logout: () => Promise<void>;
+  logout: (scope?: 'current' | 'all') => Promise<void>;
   /** Re-fetches the backend session, e.g. after a profile change. */
   reloadUser: () => Promise<void>;
   /** Waits for initial session restoration to complete before proceeding. */
@@ -38,10 +38,7 @@ export function useVendorId(): string | undefined {
 
 export const buildAuthValue = (
   state: AuthState,
-  actions: Pick<
-    AuthContextValue,
-    'login' | 'register' | 'logout' | 'reloadUser' | 'restore'
-  >,
+  actions: Pick<AuthContextValue, 'login' | 'register' | 'logout' | 'reloadUser' | 'restore'>,
 ): AuthContextValue => ({
   ...state,
   ...actions,

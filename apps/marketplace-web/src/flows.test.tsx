@@ -1,8 +1,8 @@
 import { resetDb, setMockConfig } from '@mitdrone/mocks';
 import { server } from '@mitdrone/mocks/node';
-import { configureApiClient, makeQueryClient } from '@mitdrone/sdk';
+import { api, configureApiClient, makeQueryClient } from '@mitdrone/sdk';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,6 +10,7 @@ import type { ReactNode } from 'react';
 
 import { CartView } from '@/components/cart/cart-view';
 import { MockCardForm } from '@/components/checkout/mock-card-form';
+import { RentalAvailability } from '@/components/product/rental-request';
 import { useCartStore } from '@/stores/cart';
 import { useUiStore } from '@/stores/ui';
 
@@ -117,4 +118,26 @@ describe('CartView with the mock API', () => {
     render(withQuery(<CartView />));
     expect(await screen.findByText(/in stock|Only \d+ left/i)).toBeInTheDocument();
   });
+});
+
+it('checks rental availability only after a valid future interval is selected', async () => {
+  const check = vi.spyOn(api.backend.catalog, 'availability').mockResolvedValue({ canHold: true });
+  try {
+    render(<RentalAvailability offerId="rent-1" />);
+    const start = screen.getByLabelText('Start time');
+    const end = screen.getByLabelText('End time');
+    fireEvent.change(start, { target: { value: '2099-01-03T09:00' } });
+    fireEvent.change(end, { target: { value: '2099-01-02T09:00' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Check availability' }));
+    expect(check).not.toHaveBeenCalled();
+    fireEvent.change(end, { target: { value: '2099-01-04T09:00' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Check availability' }));
+    expect(check).toHaveBeenCalledWith('rent-1', {
+      startsAt: new Date('2099-01-03T09:00').toISOString(),
+      endsAt: new Date('2099-01-04T09:00').toISOString(),
+    });
+    expect(await screen.findByText(/Available for these dates\./)).toBeInTheDocument();
+  } finally {
+    check.mockRestore();
+  }
 });

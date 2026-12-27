@@ -2,7 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ChangePasswordForm, useAuth } from '@mitdrone/auth';
-import { api, getErrorMessage, useUpdateProfile, applyApiError } from '@mitdrone/sdk';
+import { getErrorMessage, useUpdateProfile, applyApiError } from '@mitdrone/sdk';
 import { Button, Form, Input, Label, toast } from '@mitdrone/ui';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -76,12 +76,11 @@ export function ProfileForm() {
           variant="outline"
           onClick={async () => {
             try {
-              await api.auth.logoutAll();
+              await logout('all');
             } catch (e) {
               toast.error(getErrorMessage(e));
               return;
             }
-            await logout();
             toast.success('Signed out of all devices');
           }}
         >

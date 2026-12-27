@@ -2,6 +2,7 @@ import {
   api,
   ApiClientError,
   configureApiClient,
+  getQueryClient,
   isApiError,
   type ClientConfig,
 } from '@mitdrone/sdk';
@@ -234,14 +235,13 @@ export class AuthController {
     await api.auth.register(input);
   };
 
-  logout = async (): Promise<void> => {
-    // Attempt backend logout only if we have a CSRF token to send.
-    if (this.csrfToken) {
-      try {
-        await api.auth.logout();
-      } catch {
-        // Best-effort: clear local state regardless of backend result.
-      }
+  logout = async (scope: 'current' | 'all' = 'current'): Promise<void> => {
+    try {
+      if (scope === 'all') await api.auth.logoutAll();
+      else await api.auth.logout();
+    } catch (error) {
+      // A missing session confirms local sign-out only for the current device.
+      if (scope === 'all' || !isApiError(error) || error.status !== 401) throw error;
     }
     this.mockAccessToken = null;
     this.persistMockToken();
@@ -304,6 +304,8 @@ export class AuthController {
       this.state.isRestoring === next.isRestoring
     )
       return;
+    // The browser query client outlives account changes and client-side navigation.
+    if (this.state.user && this.state.user.id !== next.user?.id) getQueryClient().clear();
     this.state = next;
     this.listeners.forEach((listener) => listener());
   }

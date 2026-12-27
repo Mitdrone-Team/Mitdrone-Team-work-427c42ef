@@ -58,14 +58,18 @@ export function productJsonLd(product: Product, reviewCount = product.reviewCoun
     image: product.images.map((image) => absoluteUrl(image.url)),
     url: absoluteUrl(`/products/${product.slug}`),
     itemCondition: `https://schema.org/${condition}`,
-    offers: {
-      '@type': 'Offer',
-      priceCurrency: product.price.currency,
-      price: (product.price.amount / 100).toFixed(2),
-      availability,
-      url: absoluteUrl(`/products/${product.slug}`),
-      ...(product.vendor ? { seller: { '@type': 'Organization', name: product.vendor.name } } : {}),
-    },
+    offers: product.priceOnRequest
+      ? undefined
+      : {
+          '@type': 'Offer',
+          priceCurrency: product.price.currency,
+          price: (product.price.amount / 100).toFixed(2),
+          availability: product.listingType === 'rent' ? undefined : availability,
+          url: absoluteUrl(`/products/${product.slug}`),
+          ...(product.vendor
+            ? { seller: { '@type': 'Organization', name: product.vendor.name } }
+            : {}),
+        },
     ...(reviewCount > 0
       ? {
           aggregateRating: { '@type': 'AggregateRating', ratingValue: product.rating, reviewCount },
