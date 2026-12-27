@@ -9,14 +9,7 @@ import { ListingPagination, SortSelect } from './sort-and-pagination';
 import type { ProductQuery } from '@mitdrone/sdk';
 
 import { ProductGrid } from '@/components/product/product-card';
-import {
-  getBackendCatalogOffers,
-  getBackendCatalogProducts,
-  getCategories,
-  getManufacturers,
-  getProducts,
-  getVendors,
-} from '@/lib/data';
+import { getCategories, getManufacturers, getProducts, getVendors } from '@/lib/data';
 import { parseProductQuery, type SearchParams } from '@/lib/query';
 
 interface Props {
@@ -28,10 +21,6 @@ interface Props {
   /** Used when the URL carries no value for that key (e.g. /offers defaults to deals). */
   defaults?: Partial<ProductQuery>;
   breadcrumb?: ReactNode;
-  /** When true, fetch results from backend catalog endpoints instead of mock catalog. */
-  backend?: boolean;
-  /** When set, fetch backend catalog offers (SALE or RENTAL) instead of products. */
-  offers?: 'SALE' | 'RENTAL';
 }
 
 export async function ProductListing({
@@ -41,15 +30,9 @@ export async function ProductListing({
   fixed = {},
   defaults = {},
   breadcrumb,
-  backend = false,
-  offers,
 }: Props) {
   const query: ProductQuery = { ...defaults, ...parseProductQuery(searchParams), ...fixed };
-  const results = offers
-    ? getBackendCatalogOffers({ mode: offers, page: query.page, limit: query.pageSize })
-    : backend
-      ? getBackendCatalogProducts({ page: query.page, limit: query.pageSize })
-      : getProducts(query);
+  const results = getProducts(query);
   const [result, categories, vendors, manufacturers] = await Promise.all([
     results,
     getCategories(),
@@ -81,7 +64,9 @@ export async function ProductListing({
         <section aria-label="Results" className="min-w-0 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-muted-foreground text-sm" aria-live="polite">
-              {total} {total === 1 ? 'result' : 'results'}
+              {page < totalPages
+                ? `Showing results ${(page - 1) * result.meta.pageSize + 1}–${(page - 1) * result.meta.pageSize + result.data.length}`
+                : `${total} ${total === 1 ? 'result' : 'results'}`}
             </p>
             <div className="flex items-center gap-2">
               <Suspense fallback={null}>

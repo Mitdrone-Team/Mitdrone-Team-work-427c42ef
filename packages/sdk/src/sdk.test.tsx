@@ -81,6 +81,43 @@ describe('client', () => {
     expect(page.data[0]!.price.amount).toBeGreaterThanOrEqual(page.data[1]!.price.amount);
   });
 
+  it('preserves live offer IDs, minor units and pagination across search and detail', async () => {
+    const offer = {
+      id: 'sale-1',
+      product: { name: 'Thermal camera', slug: 'camera' },
+      mode: 'SALE',
+      amountMinor: '150000',
+      currency: 'NGN',
+    };
+    server.use(
+      http.get(`${BASE}/catalog/offers`, ({ request }) => {
+        const limit = Number(new URL(request.url).searchParams.get('limit'));
+        return HttpResponse.json({
+          data: [offer],
+          pagination: { page: 1, limit, hasMore: limit === 1 },
+        });
+      }),
+      http.get(`${BASE}/catalog/offers/sale-1/availability`, () =>
+        HttpResponse.json({ canHold: true, availableQuantity: 2 }),
+      ),
+    );
+    const page = await api.catalog.products({ pageSize: 1 });
+    expect(page.meta.totalPages).toBe(2);
+    expect(page.data[0]).toMatchObject({
+      slug: 'sale-1',
+      title: 'Thermal camera',
+      status: 'active',
+      price: { amount: 150000 },
+    });
+    expect((await api.catalog.products({ q: 'thermal' })).data).toEqual(page.data);
+    expect((await api.catalog.products({ q: 'unrelated' })).data).toEqual([]);
+    expect(await api.catalog.product(page.data[0]!.slug)).toMatchObject({
+      id: offer.id,
+      inventory: { quantity: 2 },
+      price: { amount: 150000 },
+    });
+  });
+
   it('filters offers by category slug and reads the category from the backend product', async () => {
     server.use(
       http.get(`${BASE}/catalog/offers`, ({ request }) => {

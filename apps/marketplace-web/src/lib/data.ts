@@ -5,11 +5,7 @@ import { isApiError, type ProductQuery } from '@mitdrone/sdk';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 
-import {
-  normalizeBackendOfferList,
-  normalizeBackendProductList,
-  extractBackendItems,
-} from './normalization';
+import { extractBackendItems } from './normalization';
 import { REVALIDATE_SECONDS, serverApi } from './server-api';
 
 import type {
@@ -210,35 +206,6 @@ export const getBackendRegistrationTerms = async (): Promise<
   }
 };
 
-export const getBackendCatalogOffers = async (
-  query: {
-    mode?: 'SALE' | 'RENTAL';
-    page?: number;
-    limit?: number;
-  } = {},
-) => {
-  const raw = await (await serverApi()).backend.catalog.offers(query);
-  const offers = normalizeBackendOfferList(raw);
-  return {
-    data: offers,
-    meta: { total: offers.length, page: query.page ?? 1, totalPages: 1 },
-  };
-};
-
-export const getBackendCatalogProducts = async (
-  query: {
-    page?: number;
-    limit?: number;
-  } = {},
-) => {
-  const raw = await (await serverApi()).backend.catalog.products(query);
-  const products = normalizeBackendProductList(raw);
-  return {
-    data: products,
-    meta: { total: products.length, page: query.page ?? 1, totalPages: 1 },
-  };
-};
-
 export const getBackendOrders = async (
   query: {
     page?: number;
@@ -269,13 +236,6 @@ export const getBackendReservations = async (
     data: items,
     meta: { total: items.length, page: query.page ?? 1, totalPages: 1 },
   };
-};
-
-export const getBackendOfferAvailability = async (
-  offerId: string,
-  query?: { startsAt?: string; endsAt?: string },
-) => {
-  return (await serverApi()).backend.catalog.availability(offerId, query);
 };
 
 export const getBackendOrganizations = async (

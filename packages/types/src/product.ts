@@ -69,6 +69,8 @@ export interface Product extends Timestamps {
   subsidyPrice?: Money;
   compareAtPrice?: Money;
   rental?: RentalPricing;
+  rentalUnit?: 'hour' | 'day' | 'week';
+  priceOnRequest?: boolean;
   variants: Variant[];
   inventory: Inventory;
   specs: Record<string, string>;

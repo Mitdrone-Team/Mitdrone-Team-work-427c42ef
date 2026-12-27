@@ -21,6 +21,7 @@ export function ProductCard({
 }) {
   const href = `/products/${product.slug}`;
   const isRental = product.listingType === 'rent';
+  const quickAdd = !isRental && product.inventory.quantity > 0;
   const hasDeal = product.compareAtPrice && product.compareAtPrice.amount > product.price.amount;
   const rentalCompareAt = product.rental
     ? { ...product.rental.daily, amount: Math.round(product.rental.daily.amount * 1.1) }
@@ -94,10 +95,16 @@ export function ProductCard({
           <RatingStars rating={product.rating} count={product.reviewCount} />
         </div>
         <div className="mt-auto space-y-2 pt-0">
-          {isRental && product.rental ? (
+          {product.priceOnRequest ? (
+            <span>Price on request</span>
+          ) : isRental && product.rental ? (
             <Price price={product.rental.daily} compareAt={rentalCompareAt} suffix="/ day" />
           ) : (
-            <Price price={product.price} compareAt={product.compareAtPrice} />
+            <Price
+              price={product.price}
+              compareAt={product.compareAtPrice}
+              suffix={product.rentalUnit ? `/ ${product.rentalUnit}` : undefined}
+            />
           )}
           {lowStock ? (
             <p className="text-warning text-xs font-medium">
@@ -111,19 +118,11 @@ export function ProductCard({
               size="sm"
               className="min-w-0 flex-1 whitespace-nowrap px-3 py-2 text-xs sm:text-sm"
             >
-              <Link href={href}>Details</Link>
+              <Link href={href}>
+                {quickAdd || product.priceOnRequest ? 'Details' : 'Check availability'}
+              </Link>
             </Button>
-            {isRental ? (
-              <Button
-                asChild
-                size="sm"
-                className="min-w-0 flex-1 whitespace-nowrap px-3 py-2 text-xs sm:text-sm"
-              >
-                <Link href={href}>{isRental ? 'Check availability' : 'Add to cart'}</Link>
-              </Button>
-            ) : (
-              <AddToCartButton product={product} round className="shrink-0" />
-            )}
+            {quickAdd && <AddToCartButton product={product} round className="shrink-0" />}
           </div>
         </div>
       </div>

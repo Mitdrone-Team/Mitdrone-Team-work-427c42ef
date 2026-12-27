@@ -1,4 +1,4 @@
-import { configureApiClient } from '@mitdrone/sdk';
+import { configureApiClient, getQueryClient } from '@mitdrone/sdk';
 import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -82,8 +82,31 @@ describe('cookie-backed AuthController', () => {
       await result.current.login({ email: customer.email, password: 'a-valid-password' });
     });
     expect(result.current.user?.id).toBe(customer.id);
+    const cache = getQueryClient();
+    cache.setQueryData(['me', 'orders'], ['private-order']);
     await act(async () => result.current.logout());
+    expect(authenticated).toBe(false);
+    expect(cache.getQueryData(['me', 'orders'])).toBeUndefined();
     expect(result.current.status).toBe('unauthenticated');
+  });
+
+  it('reports failed logout and lets the user retry', async () => {
+    authenticated = true;
+    const controller = new AuthController();
+    await controller.reloadUser();
+    configureApiClient({ fetch: async () => new Response(null, { status: 503 }) });
+    await expect(controller.logout()).rejects.toMatchObject({ status: 503 });
+    expect(controller.getSnapshot().status).toBe('authenticated');
+    const requests: string[] = [];
+    configureApiClient({
+      fetch: async (input) => {
+        requests.push(new URL(String(input)).pathname);
+        return new Response(null, { status: 204 });
+      },
+    });
+    await controller.logout('all');
+    expect(requests).toEqual(['/api/v1/auth/logout-all']);
+    expect(controller.getSnapshot().status).toBe('unauthenticated');
   });
 
   it('uses backend platform roles and scopes organization memberships to the vendor app', async () => {

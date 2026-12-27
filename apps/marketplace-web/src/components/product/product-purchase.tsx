@@ -23,6 +23,8 @@ export function ProductPurchase({ product }: { product: Product }) {
   const maxQty = Math.max(1, Math.min(stock, 10));
   const low = stock > 0 && stock <= product.inventory.lowStockThreshold;
 
+  if (product.priceOnRequest) return <p>Price on request</p>;
+
   function buyNow() {
     add(
       {

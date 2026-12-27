@@ -42,7 +42,7 @@ export function transformOfferToProduct(offer: Record<string, unknown>): Product
     kind: (offer.kind as Product['kind']) ?? kind,
     listingType,
     condition: (offer.condition as Product['condition']) ?? 'new',
-    status: mapOfferStatusToProductStatus(offer.status as string),
+    status: mapOfferStatusToProductStatus(String(offer.status ?? 'PUBLISHED')),
     vendorId: (offer.organizationId ?? offer.vendorSlug ?? '') as string,
     manufacturerId: offer.manufacturerId as string | undefined,
     brand: (offer.brand ?? '') as string,
@@ -52,6 +52,10 @@ export function transformOfferToProduct(offer: Record<string, unknown>): Product
     images: (offer.images as Product['images']) ?? [],
     price,
     compareAtPrice: offer.compareAtPrice as Product['compareAtPrice'],
+    ...(amountMinor === null ? { priceOnRequest: true } : {}),
+    ...(mode === 'RENTAL' && ['HOUR', 'DAY', 'WEEK'].includes(String(offer.rateUnit))
+      ? { rentalUnit: String(offer.rateUnit).toLowerCase() as 'hour' | 'day' | 'week' }
+      : {}),
     rental: offer.rental as Product['rental'],
     variants: (offer.variants as Product['variants']) ?? [],
     inventory: (offer.inventory as Product['inventory']) ?? {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useAuth } from '@mitdrone/auth';
-import { getErrorMessage, useSubmitBusinessQuote } from '@mitdrone/sdk';
+import { api, getErrorMessage, useSubmitBusinessQuote } from '@mitdrone/sdk';
 import {
   Button,
   Calendar,
@@ -19,6 +19,7 @@ import {
 import { formatMoney } from '@mitdrone/utils';
 import { differenceInCalendarDays, format } from 'date-fns';
 import { useState } from 'react';
+import { z } from 'zod';
 
 import { Price } from './price';
 
@@ -27,14 +28,83 @@ import type { DateRange } from 'react-day-picker';
 
 import { rentalQuote } from '@/lib/rental';
 
-/** Rental booking mock: sends a request to the seller through the business quote endpoint. */
-export function RentalRequest({
-  product,
-  availability: _availability,
-}: {
-  product: Product;
-  availability?: unknown;
-}) {
+export function RentalAvailability({ offerId }: { offerId: string }) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  return (
+    <form
+      className="space-y-3"
+      onChange={() => setMessage('')}
+      onSubmit={async (event) => {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        const start = new Date(String(data.get('start')));
+        const end = new Date(String(data.get('end')));
+        if (!(start.getTime() > Date.now() && end > start)) {
+          setMessage('Choose a future start and a later end time.');
+          return;
+        }
+        setBusy(true);
+        setMessage('');
+        try {
+          const result = await api.backend.catalog.availability(offerId, {
+            startsAt: start.toISOString(),
+            endsAt: end.toISOString(),
+          });
+          const availability = z.object({ canHold: z.boolean() }).safeParse(result);
+          if (!availability.success) {
+            setMessage('Could not confirm availability. Please try again.');
+            return;
+          }
+          setMessage(
+            availability.data.canHold
+              ? 'Available for these dates. No equipment has been reserved.'
+              : 'Unavailable for these dates.',
+          );
+        } catch (error) {
+          setMessage(getErrorMessage(error));
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <p className="text-sm">Choose dates in your local time.</p>
+      <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2">
+        <Label>
+          Start time
+          <Input name="start" type="datetime-local" required />
+        </Label>
+        <Label>
+          End time
+          <Input name="end" type="datetime-local" required />
+        </Label>
+      </fieldset>
+      <Button type="submit" loading={busy}>
+        Check availability
+      </Button>
+      <p role="status">{message}</p>
+    </form>
+  );
+}
+
+export function RentalRequest({ product }: { product: Product }) {
+  if (!product.rental) {
+    return product.priceOnRequest ? (
+      <p>Price on request</p>
+    ) : (
+      <div className="space-y-4">
+        <Price
+          price={product.price}
+          suffix={product.rentalUnit ? `/ ${product.rentalUnit}` : undefined}
+        />
+        <RentalAvailability key={product.id} offerId={product.id} />
+      </div>
+    );
+  }
+  return <DemoRentalRequest product={product} />;
+}
+
+function DemoRentalRequest({ product }: { product: Product }) {
   const { user } = useAuth();
   const rental = product.rental;
   const [open, setOpen] = useState(false);
