@@ -16,6 +16,9 @@ import {
 } from '@mitdrone/sdk';
 import {
   Button,
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
   Card,
   CardContent,
   CardDescription,
@@ -39,7 +42,7 @@ import {
   TextareaField,
   toast,
 } from '@mitdrone/ui';
-import { NIGERIAN_STATES } from '@mitdrone/utils';
+import { initials, NIGERIAN_STATES } from '@mitdrone/utils';
 import { useState, type ChangeEvent } from 'react';
 import { useForm, type Resolver } from 'react-hook-form';
 import { z } from 'zod';
@@ -150,6 +153,7 @@ function TeamMembers({ orgId }: { orgId: string }) {
 
 function Editor({ vendor, canEdit }: { vendor: Vendor; canEdit: boolean }) {
   const update = useUpdateVendorSettings(vendor.id);
+  const uploadLogo = useBackendUploadFile();
   const form = useForm<Input, unknown, Values>({
     resolver: zodResolver(schema) as unknown as Resolver<Input, unknown, Values>,
     defaultValues: {
@@ -163,6 +167,32 @@ function Editor({ vendor, canEdit }: { vendor: Vendor; canEdit: boolean }) {
       returnPolicy: vendor.returnPolicy,
     },
   });
+
+  const handleLogoUpload = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      toast.error('Choose a JPG, PNG, or WebP image.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Company logo must be 5 MB or smaller.');
+      return;
+    }
+    try {
+      const uploaded = await uploadLogo.mutateAsync({
+        file,
+        purpose: 'ORGANIZATION_DOCUMENT',
+        resourceId: vendor.id,
+      });
+      await update.mutateAsync({ logoUrl: uploaded.url });
+      toast.success('Company logo updated');
+    } catch (error) {
+      toast.error(`Logo upload failed: ${getErrorMessage(error)}`);
+    }
+  };
+
   return (
     <Form {...form}>
       <form
@@ -190,6 +220,25 @@ function Editor({ vendor, canEdit }: { vendor: Vendor; canEdit: boolean }) {
               <CardDescription>Shown on your public store page.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+              <div className="flex flex-wrap items-center gap-4">
+                <Avatar className="size-16 border">
+                  {vendor.logoUrl ? <AvatarImage src={vendor.logoUrl} alt="" /> : null}
+                  <AvatarFallback>{initials(vendor.name)}</AvatarFallback>
+                </Avatar>
+                <div className="min-w-56 flex-1 space-y-1.5">
+                  <Label htmlFor="vendor-logo">Company logo</Label>
+                  <Input
+                    id="vendor-logo"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(event) => void handleLogoUpload(event)}
+                    disabled={!canEdit || uploadLogo.isPending || update.isPending}
+                  />
+                  <p className="text-muted-foreground text-xs">
+                    JPG, PNG, or WebP. Maximum file size 5 MB.
+                  </p>
+                </div>
+              </div>
               <TextField control={form.control} name="name" label="Store name" />
               <TextareaField control={form.control} name="description" label="About your store" />
               <div className="grid gap-4 sm:grid-cols-2">

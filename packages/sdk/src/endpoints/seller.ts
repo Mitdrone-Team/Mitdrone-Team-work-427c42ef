@@ -56,6 +56,7 @@ export const sellerEndpoints = (c: ApiClient) => {
         Pick<
           Vendor,
           | 'name'
+          | 'logoUrl'
           | 'description'
           | 'type'
           | 'email'

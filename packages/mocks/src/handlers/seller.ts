@@ -36,6 +36,7 @@ const bankSchema = z.object({
 const settingsSchema = z
   .object({
     name: z.string().min(2),
+    logoUrl: z.string().url().optional(),
     type: z.enum([
       'individual_seller',
       'dealer',
