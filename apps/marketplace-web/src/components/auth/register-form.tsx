@@ -1,7 +1,6 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { GoogleSignIn } from '@mitdrone/auth';
 import { api, getErrorMessage, applyApiError } from '@mitdrone/sdk';
 import { registerSchema, type RegisterRequest, type RegistrationTerms } from '@mitdrone/types';
 import { Button, Form } from '@mitdrone/ui';
@@ -13,6 +12,7 @@ import { useForm, type Resolver } from 'react-hook-form';
 import type { z } from 'zod';
 
 import { RegisterVerification } from '@/components/auth/register-verification';
+import { SocialSignIn } from '@/components/auth/social-sign-in';
 import { RootError, TextField } from '@/components/forms/fields';
 
 type Input = z.input<typeof registerSchema>;
@@ -78,12 +78,6 @@ export function RegisterForm() {
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">Create an account</h1>
       </div>
-      <GoogleSignIn
-        registration={{
-          acceptedTerms: form.watch('acceptedTerms'),
-          termsVersion: form.watch('termsVersion'),
-        }}
-      />
       <Form {...form}>
         <form
           className="space-y-4"
@@ -198,6 +192,13 @@ export function RegisterForm() {
           </Button>
         </form>
       </Form>
+      <SocialSignIn
+        registration={{
+          phone: form.watch('phone'),
+          acceptedTerms: form.watch('acceptedTerms'),
+          termsVersion: form.watch('termsVersion'),
+        }}
+      />
       <p className="text-muted-foreground text-center text-sm">
         Already have an account?{' '}
         {profile === 'buyer' ? (

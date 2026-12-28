@@ -15,12 +15,15 @@ export function Brand({
       className="inline-flex items-center gap-2 font-semibold tracking-tight"
     >
       <Image
-        src="/images/branding/mitdrone-logo.png"
+        // Keep this relative so it resolves under /seller locally and at
+        // the storefront rewrite, and at / on the standalone Vercel app.
+        src="images/branding/mitdrone-logo.png"
         alt="Mitdrone"
         width={1230}
         height={1278}
         className={`${logoClassName} object-contain`}
         priority
+        unoptimized
       />
       {compact ? null : (
         <span className="text-lg">
