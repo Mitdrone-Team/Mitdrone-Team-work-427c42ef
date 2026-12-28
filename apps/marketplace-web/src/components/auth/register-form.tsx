@@ -78,12 +78,6 @@ export function RegisterForm() {
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">Create an account</h1>
       </div>
-      <GoogleSignIn
-        registration={{
-          acceptedTerms: form.watch('acceptedTerms'),
-          termsVersion: form.watch('termsVersion'),
-        }}
-      />
       <Form {...form}>
         <form
           className="space-y-4"
