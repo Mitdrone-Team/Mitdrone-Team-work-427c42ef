@@ -1,7 +1,15 @@
 'use client';
 
 import { api, getErrorMessage } from '@mitdrone/sdk';
-import { Button } from '@mitdrone/ui';
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  Input,
+} from '@mitdrone/ui';
 import { useEffect, useState } from 'react';
 
 const GOOGLE_SVG = (
@@ -27,6 +35,13 @@ const GOOGLE_SVG = (
 
 type Registration = { phone: string; acceptedTerms: boolean; termsVersion: string };
 
+function internationalPhone(value: string) {
+  const digits = value.replace(/[\s()-]/g, '');
+  return /^0\d{10}$/.test(digits) ? '+234' + digits.slice(1) : digits;
+}
+
+const validPhone = /^\+[1-9][0-9]{6,14}$/;
+
 export function GoogleSignIn({
   seller = false,
   registration,
@@ -35,6 +50,7 @@ export function GoogleSignIn({
   registration?: Registration;
 }) {
   const [enabled, setEnabled] = useState(false);
+  const [draft, setDraft] = useState<Registration>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -56,25 +72,24 @@ export function GoogleSignIn({
 
   if (!enabled && !error) return null;
 
-  async function start() {
+  async function start(details?: Registration) {
     setError('');
+    const phone = details && internationalPhone(details.phone);
     if (
-      registration &&
-      (!registration.acceptedTerms ||
-        !registration.termsVersion ||
-        !/^\+[1-9][0-9]{6,14}$/.test(registration.phone))
+      details &&
+      (!details.acceptedTerms || !details.termsVersion || !phone || !validPhone.test(phone))
     ) {
-      setError('Enter a valid phone number and accept the current terms to continue with Google.');
+      setDraft(details);
       return;
     }
     setBusy(true);
     try {
       const next = new URLSearchParams(window.location.search).get('next') ?? undefined;
       const { url } = await api.auth.startGoogle({
-        intent: registration ? 'register' : 'login',
+        intent: details ? 'register' : 'login',
         seller,
         next,
-        ...registration,
+        ...(details && phone ? { ...details, phone } : {}),
       });
       window.location.assign(url);
     } catch (reason) {
@@ -91,13 +106,95 @@ export function GoogleSignIn({
           variant="outline"
           className="w-full [&_svg]:size-5"
           loading={busy}
-          onClick={() => void start()}
+          onClick={() => void start(registration)}
         >
           {!busy && GOOGLE_SVG}
           {registration ? 'Sign up with Google' : 'Sign in with Google'}
         </Button>
       )}
-      {error && (
+      {registration && draft && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open && !busy) {
+              setDraft(undefined);
+              setError('');
+            }
+          }}
+        >
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Sign up with Google</DialogTitle>
+              <DialogDescription>
+                Google provides your name and email. Add your phone number and accept the terms to
+                continue.
+              </DialogDescription>
+            </DialogHeader>
+            <form
+              className="space-y-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void start(draft);
+              }}
+            >
+              <label className="block space-y-2 text-sm font-medium">
+                <span>Phone number</span>
+                <Input
+                  type="tel"
+                  autoComplete="tel"
+                  placeholder="+234 801 234 5678"
+                  value={draft.phone}
+                  required
+                  disabled={busy}
+                  onChange={(event) => setDraft({ ...draft, phone: event.target.value })}
+                />
+              </label>
+              <p className="text-muted-foreground text-xs">
+                Enter a Nigerian mobile number or include your international calling code.
+              </p>
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="accent-primary mt-1"
+                  required
+                  disabled={busy || !registration.termsVersion}
+                  checked={draft.acceptedTerms && draft.termsVersion === registration.termsVersion}
+                  onChange={(event) =>
+                    setDraft({
+                      ...draft,
+                      acceptedTerms: event.target.checked,
+                      termsVersion: registration.termsVersion,
+                    })
+                  }
+                />
+                I accept the current Mitdrone terms of service and privacy policy.
+              </label>
+              {!registration.termsVersion && (
+                <p role="alert">Terms are unavailable. Please reload the page.</p>
+              )}
+              {error && (
+                <p role="alert" className="text-destructive text-sm">
+                  {error}
+                </p>
+              )}
+              <Button
+                type="submit"
+                className="w-full"
+                loading={busy}
+                disabled={
+                  !validPhone.test(internationalPhone(draft.phone)) ||
+                  !draft.acceptedTerms ||
+                  !registration.termsVersion ||
+                  registration.termsVersion !== draft.termsVersion
+                }
+              >
+                Continue with Google
+              </Button>
+            </form>
+          </DialogContent>
+        </Dialog>
+      )}
+      {!draft && error && (
         <p role="alert" className="text-destructive text-sm">
           {error}
         </p>

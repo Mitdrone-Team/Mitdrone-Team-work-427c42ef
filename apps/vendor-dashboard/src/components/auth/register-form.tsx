@@ -247,16 +247,14 @@ export function RegisterForm() {
           )}
         </form>
       </Form>
-      {step !== 'account' && (
-        <GoogleSignIn
-          seller
-          registration={{
-            phone: form.watch('phone'),
-            acceptedTerms: form.watch('acceptedTerms'),
-            termsVersion: form.watch('termsVersion'),
-          }}
-        />
-      )}
+      <GoogleSignIn
+        seller
+        registration={{
+          phone: form.watch('phone'),
+          acceptedTerms: form.watch('acceptedTerms'),
+          termsVersion: form.watch('termsVersion'),
+        }}
+      />
 
       <p className="text-muted-foreground text-center text-sm">
         Already selling?{' '}
