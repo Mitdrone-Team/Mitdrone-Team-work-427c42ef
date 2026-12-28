@@ -129,6 +129,13 @@ export function RegisterForm() {
         </div>
       </div>
 
+      <GoogleSignIn
+        seller
+        registration={{
+          acceptedTerms: form.watch('acceptedTerms'),
+          termsVersion: form.watch('termsVersion'),
+        }}
+      />
       <Form {...form}>
         <form
           className="space-y-4"
@@ -247,14 +254,6 @@ export function RegisterForm() {
           )}
         </form>
       </Form>
-      <GoogleSignIn
-        seller
-        registration={{
-          phone: form.watch('phone'),
-          acceptedTerms: form.watch('acceptedTerms'),
-          termsVersion: form.watch('termsVersion'),
-        }}
-      />
 
       <p className="text-muted-foreground text-center text-sm">
         Already selling?{' '}
