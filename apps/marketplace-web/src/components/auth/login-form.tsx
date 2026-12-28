@@ -1,7 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { GoogleSignIn, useAuth } from '@mitdrone/auth';
+import { useAuth } from '@mitdrone/auth';
 import { applyApiError } from '@mitdrone/sdk';
 import { loginSchema, type LoginRequest } from '@mitdrone/types';
 import { Button, Form, toast } from '@mitdrone/ui';
@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 
+import { SocialSignIn } from '@/components/auth/social-sign-in';
 import { RootError, TextField } from '@/components/forms/fields';
 import { env } from '@/lib/env';
 import { resolvePostAuthPath } from '@/lib/post-auth';
@@ -61,7 +62,7 @@ export function LoginFormFields({ onSuccess }: { onSuccess?: () => void }) {
           </Button>
         </form>
       </Form>
-      <GoogleSignIn />
+      <SocialSignIn />
       {env.NEXT_PUBLIC_ENABLE_MOCKS === 'true' ? (
         <div className="space-y-2 rounded-lg border border-dashed p-3 text-sm">
           <p className="font-medium">Demo account</p>
