@@ -8,7 +8,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  Input,
 } from '@mitdrone/ui';
 import { useEffect, useState } from 'react';
 
@@ -33,14 +32,7 @@ const GOOGLE_SVG = (
   </svg>
 );
 
-type Registration = { phone: string; acceptedTerms: boolean; termsVersion: string };
-
-function internationalPhone(value: string) {
-  const digits = value.replace(/[\s()-]/g, '');
-  return /^0\d{10}$/.test(digits) ? '+234' + digits.slice(1) : digits;
-}
-
-const validPhone = /^\+[1-9][0-9]{6,14}$/;
+type Registration = { acceptedTerms: boolean; termsVersion: string };
 
 export function GoogleSignIn({
   seller = false,
@@ -74,10 +66,11 @@ export function GoogleSignIn({
 
   async function start(details?: Registration) {
     setError('');
-    const phone = details && internationalPhone(details.phone);
     if (
       details &&
-      (!details.acceptedTerms || !details.termsVersion || !phone || !validPhone.test(phone))
+      (!details.acceptedTerms ||
+        !details.termsVersion ||
+        details.termsVersion !== registration?.termsVersion)
     ) {
       setDraft(details);
       return;
@@ -89,7 +82,10 @@ export function GoogleSignIn({
         intent: details ? 'register' : 'login',
         seller,
         next,
-        ...(details && phone ? { ...details, phone } : {}),
+        ...(details && {
+          acceptedTerms: details.acceptedTerms,
+          termsVersion: details.termsVersion,
+        }),
       });
       window.location.assign(url);
     } catch (reason) {
@@ -112,6 +108,13 @@ export function GoogleSignIn({
           {registration ? 'Sign up with Google' : 'Sign in with Google'}
         </Button>
       )}
+      {enabled && registration && (
+        <div className="text-muted-foreground flex items-center gap-3 py-2 text-xs">
+          <span className="bg-border h-px flex-1" />
+          or sign up with email
+          <span className="bg-border h-px flex-1" />
+        </div>
+      )}
       {registration && draft && (
         <Dialog
           open
@@ -126,8 +129,10 @@ export function GoogleSignIn({
             <DialogHeader>
               <DialogTitle>Sign up with Google</DialogTitle>
               <DialogDescription>
-                Google provides your name and email. Add your phone number and accept the terms to
-                continue.
+                Google provides your name and email.{' '}
+                {seller
+                  ? 'We’ll ask for your business phone during seller onboarding.'
+                  : 'We’ll ask for a delivery phone number at checkout.'}
               </DialogDescription>
             </DialogHeader>
             <form
@@ -137,21 +142,6 @@ export function GoogleSignIn({
                 void start(draft);
               }}
             >
-              <label className="block space-y-2 text-sm font-medium">
-                <span>Phone number</span>
-                <Input
-                  type="tel"
-                  autoComplete="tel"
-                  placeholder="+234 801 234 5678"
-                  value={draft.phone}
-                  required
-                  disabled={busy}
-                  onChange={(event) => setDraft({ ...draft, phone: event.target.value })}
-                />
-              </label>
-              <p className="text-muted-foreground text-xs">
-                Enter a Nigerian mobile number or include your international calling code.
-              </p>
               <label className="flex items-start gap-2 text-sm">
                 <input
                   type="checkbox"
@@ -182,7 +172,6 @@ export function GoogleSignIn({
                 className="w-full"
                 loading={busy}
                 disabled={
-                  !validPhone.test(internationalPhone(draft.phone)) ||
                   !draft.acceptedTerms ||
                   !registration.termsVersion ||
                   registration.termsVersion !== draft.termsVersion
