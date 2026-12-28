@@ -122,11 +122,6 @@ export function GoogleSignIn({
           )}
         </Button>
       )}
-      {error && (
-        <p
-          role="alert"
-          className={`text-destructive text-sm ${iconOnly ? 'basis-full text-center' : ''}`}
-        >
       {registration && draft && (
         <Dialog
           open
@@ -210,7 +205,10 @@ export function GoogleSignIn({
         </Dialog>
       )}
       {!draft && error && (
-        <p role="alert" className="text-destructive text-sm">
+        <p
+          role="alert"
+          className={`text-destructive text-sm ${iconOnly ? 'basis-full text-center' : ''}`}
+        >
           {error}
         </p>
       )}
