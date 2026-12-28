@@ -98,7 +98,6 @@ export const publicEndpoints = (c: ApiClient) => {
         intent: 'login' | 'register';
         seller: boolean;
         next?: string;
-        phone?: string;
         acceptedTerms?: boolean;
         termsVersion?: string;
       }) => c.request<{ url: string }>('POST', routes.auth.googleStart, { auth: false, body }),
