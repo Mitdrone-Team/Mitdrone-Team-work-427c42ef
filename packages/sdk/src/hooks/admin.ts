@@ -30,9 +30,11 @@ export const useAdminDashboard = () =>
 
 export const useAdminVendors = (
   query: PageParams & { status?: VendorStatus; type?: string } = {},
+  enabled = true,
 ) =>
   useQuery({
     queryKey: keys.admin('vendors', query),
+    enabled,
     queryFn: () => api.admin.vendors(query),
     placeholderData: keepPreviousData,
   });

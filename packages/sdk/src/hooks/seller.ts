@@ -59,7 +59,7 @@ export const useUpdateVendorSettings = (v: string) => {
 /* ----------------------------------------------------------------- products */
 export const useVendorProducts = (
   v: string | undefined,
-  query: PageParams & { status?: ProductStatus; kind?: string } = {},
+  query: PageParams & { status?: ProductStatus; kind?: string; category?: string } = {},
 ) =>
   useQuery({
     queryKey: keys.seller(id(v), 'products', query),
@@ -78,7 +78,8 @@ export const useVendorProduct = (v: string | undefined, productId: string | unde
 export const useCreateProduct = (v: string) => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: ProductFormValues) => api.seller.createProduct(v, body),
+    mutationFn: (body: ProductFormValues & { deferSubmission?: boolean }) =>
+      api.seller.createProduct(v, body),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.seller(v, 'products') }),
   });
 };

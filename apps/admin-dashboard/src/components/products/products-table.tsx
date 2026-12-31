@@ -8,7 +8,6 @@ import {
   useApproveProduct,
   useBackendCreateProduct,
   useBackendGetCheckoutTerms,
-  useBackendOfferQueue,
   useBackendPutCheckoutTerms,
   useBackendReviewOffer,
   useCategories,
@@ -57,7 +56,6 @@ import { ExportMenu } from '@/components/common/export-menu';
 import { FilterBar } from '@/components/common/filter-bar';
 import { useUrlState } from '@/lib/url';
 
-
 const STATUSES: [ProductStatus, string][] = [
   ['pending_review', 'Pending review'],
   ['active', 'Active'],
@@ -67,83 +65,6 @@ const STATUSES: [ProductStatus, string][] = [
 ];
 
 type AdminOfferRow = Product & { version: number };
-
-function adminOfferStatus(status: unknown): ProductStatus {
-  switch (String(status ?? '').toUpperCase()) {
-    case 'PUBLISHED':
-      return 'active';
-    case 'SUBMITTED':
-      return 'pending_review';
-    case 'REJECTED':
-      return 'flagged';
-    case 'ARCHIVED':
-      return 'archived';
-    default:
-      return 'draft';
-  }
-}
-
-/** Normalize an undocumented backend offer into the admin `Product` shape. */
-function normalizeAdminOffer(raw: unknown): AdminOfferRow {
-  const o = (raw ?? {}) as Record<string, unknown>;
-  const productSrc = o.product && typeof o.product === 'object' ? o.product : o;
-  const prod = productSrc as Record<string, unknown>;
-  const imagesRaw = Array.isArray(prod.images) ? prod.images : [];
-  const images = imagesRaw.map((img) => {
-    const r = (img ?? {}) as Record<string, unknown>;
-    return { url: String(r.url ?? ''), alt: String(r.alt ?? '') };
-  });
-  const rawAmount = o.amountMinor ?? prod.amountMinor;
-  let amount = Number(prod.price ?? 0);
-  if (
-    typeof rawAmount === 'string' &&
-    rawAmount.trim() !== '' &&
-    !Number.isNaN(Number(rawAmount))
-  ) {
-    amount = Number(rawAmount) / 100;
-  } else if (typeof rawAmount === 'number') {
-    amount = rawAmount / 100;
-  }
-  const now = new Date().toISOString();
-  return {
-    id: String(o.id ?? prod.id ?? ''),
-    slug: String(o.slug ?? prod.slug ?? o.id ?? ''),
-    title: String(prod.title ?? prod.name ?? o.title ?? 'Untitled offer'),
-    description: '',
-    shortDescription: '',
-    kind: 'drone',
-    listingType: 'sale',
-    condition: 'new',
-    status: adminOfferStatus(o.status),
-    vendorId: String(prod.vendorId ?? ''),
-    brand: String(prod.brand ?? ''),
-    categoryIds: [],
-    images,
-    price: {
-      amount,
-      currency: String(o.currency ?? prod.currency ?? 'NGN') as 'NGN' | 'USD' | 'GBP' | 'EUR',
-    },
-    compareAtPrice: undefined,
-    rental: undefined,
-    variants: [],
-    inventory: {
-      sku: String(prod.sku ?? ''),
-      quantity: Number(prod.quantity ?? 0),
-      lowStockThreshold: 5,
-      trackInventory: true,
-      allowBackorder: false,
-    },
-    specs: {},
-    tags: [],
-    rating: 0,
-    reviewCount: 0,
-    salesCount: 0,
-    featured: false,
-    createdAt: String(o.createdAt ?? now),
-    updatedAt: String(o.updatedAt ?? now),
-    version: Number(o.version ?? 1),
-  };
-}
 
 function CreateProductButton() {
   const create = useBackendCreateProduct();
@@ -357,25 +278,7 @@ function AdminOfferActions({ offer }: { offer: AdminOfferRow }) {
   const review = useBackendReviewOffer();
   const [terms, setTerms] = useState(false);
   const [reject, setReject] = useState(false);
-  const [reason, setReason] = useState('');
-
-  const decide = async (decision: 'APPROVE' | 'REJECT') => {
-    try {
-      await review.mutateAsync({
-        id: offer.id,
-        body: {
-          expectedVersion: offer.version,
-          reason: decision === 'REJECT' ? reason : '',
-          decision,
-        },
-      });
-      toast.success(decision === 'APPROVE' ? 'Offer approved' : 'Offer rejected');
-      setReject(false);
-      setReason('');
-    } catch (e) {
-      toast.error(getErrorMessage(e));
-    }
-  };
+  const [approve, setApprove] = useState(false);
 
   return (
     <>
@@ -386,12 +289,12 @@ function AdminOfferActions({ offer }: { offer: AdminOfferRow }) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          {offer.status !== 'active' ? (
-            <DropdownMenuItem disabled={review.isPending} onSelect={() => void decide('APPROVE')}>
+          {offer.status === 'pending_review' ? (
+            <DropdownMenuItem disabled={review.isPending} onSelect={() => setApprove(true)}>
               <CheckCircle2 /> Approve
             </DropdownMenuItem>
           ) : null}
-          {offer.status !== 'flagged' ? (
+          {offer.status === 'pending_review' ? (
             <DropdownMenuItem onSelect={() => setReject(true)}>
               <Flag /> Reject
             </DropdownMenuItem>
@@ -400,6 +303,24 @@ function AdminOfferActions({ offer }: { offer: AdminOfferRow }) {
           <DropdownMenuItem onSelect={() => setTerms(true)}>Checkout terms</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      <ReasonDialog
+        open={approve}
+        onOpenChange={setApprove}
+        title={`Approve “${offer.title}”?`}
+        description="This listing will be published on the marketplace."
+        confirmLabel="Approve offer"
+        onConfirm={async (reason) => {
+          try {
+            await review.mutateAsync({
+              id: offer.id,
+              body: { expectedVersion: offer.version, reason, decision: 'APPROVE' },
+            });
+            toast.success('Offer approved');
+          } catch (e) {
+            toast.error(getErrorMessage(e));
+          }
+        }}
+      />
       <CheckoutTermsDialog offer={offer} open={terms} onOpenChange={setTerms} />
       <ReasonDialog
         open={reject}
@@ -409,7 +330,6 @@ function AdminOfferActions({ offer }: { offer: AdminOfferRow }) {
         confirmLabel="Reject offer"
         destructive
         onConfirm={async (r) => {
-          setReason(r);
           try {
             await review.mutateAsync({
               id: offer.id,
@@ -445,26 +365,7 @@ export function ProductsTable({
     ...(vendor ? { vendor } : {}),
     ...(q ? { q } : {}),
   };
-  const backendQueue = useBackendOfferQueue();
-  const mockList = useAdminProducts({ page: url.page, pageSize: 10, ...filters });
-  const rawBackend = backendQueue.data as
-    | {
-        data?: unknown[];
-        meta?: { page: number; pageSize: number; total: number; totalPages: number };
-      }
-    | undefined;
-  const list = useBackend
-    ? {
-        data: {
-          data: (rawBackend?.data ?? []).map(normalizeAdminOffer),
-          meta: rawBackend?.meta ?? { page: 1, pageSize: 10, total: 0, totalPages: 1 },
-        },
-        isPending: backendQueue.isPending,
-        isError: backendQueue.isError,
-        error: backendQueue.error as Error | null,
-        refetch: backendQueue.refetch,
-      }
-    : mockList;
+  const list = useAdminProducts({ page: url.page, pageSize: 10, ...filters });
   const approve = useApproveProduct();
   const review = useBackendReviewOffer();
   const flag = useFlagProduct();
@@ -485,7 +386,14 @@ export function ProductsTable({
             <div className="flex min-w-[240px] items-center gap-3">
               <span className="bg-muted relative size-12 shrink-0 overflow-hidden rounded-md">
                 {p.images[0] ? (
-                  <Image src={p.images[0].url} alt="" fill sizes="48px" className="object-cover" />
+                  <Image
+                    unoptimized={p.images[0].url.startsWith('http')}
+                    src={p.images[0].url}
+                    alt=""
+                    fill
+                    sizes="48px"
+                    className="object-cover"
+                  />
                 ) : null}
               </span>
               <div className="min-w-0">
@@ -693,20 +601,36 @@ export function ProductsTable({
           if (pending?.kind !== 'approve') return;
           if (useBackend) {
             const r = await Promise.allSettled(
-              pending.products.map((p) =>
-                review.mutateAsync({
-                  id: p.id,
-                  body: { expectedVersion: 1, reason: '', decision: 'APPROVE' },
-                }),
-              ),
+              pending.products
+                .filter((p) => p.status === 'pending_review')
+                .map((p) =>
+                  review.mutateAsync({
+                    id: p.id,
+                    body: {
+                      expectedVersion: (p as AdminOfferRow).version,
+                      reason: 'Approved in bulk by staff',
+                      decision: 'APPROVE',
+                    },
+                  }),
+                ),
             );
-            toast.success(`${r.filter((x) => x.status === 'fulfilled').length} approved`);
+            const approved = r.filter((x) => x.status === 'fulfilled').length;
+            if (approved !== pending.products.length)
+              toast.error(
+                `${approved} of ${pending.products.length} approved. Check listing status and refresh.`,
+              );
+            else toast.success(`${approved} approved`);
             pending.done?.();
           } else {
             const r = await Promise.allSettled(
               pending.products.map((p) => approve.mutateAsync(p.id)),
             );
-            toast.success(`${r.filter((x) => x.status === 'fulfilled').length} approved`);
+            const approved = r.filter((x) => x.status === 'fulfilled').length;
+            if (approved !== pending.products.length)
+              toast.error(
+                `${approved} of ${pending.products.length} approved. Check listing status and refresh.`,
+              );
+            else toast.success(`${approved} approved`);
             pending.done?.();
           }
         }}

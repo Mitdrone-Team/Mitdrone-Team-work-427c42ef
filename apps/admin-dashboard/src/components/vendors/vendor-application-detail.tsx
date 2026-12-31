@@ -1,7 +1,7 @@
 'use client';
 
 import { useAuth } from '@mitdrone/auth';
-import { api, getErrorMessage, keys } from '@mitdrone/sdk';
+import { api, getErrorMessage, keys, useBackendFiles, useBackendFileDownload } from '@mitdrone/sdk';
 import {
   Button,
   Card,
@@ -11,6 +11,7 @@ import {
   ErrorState,
   PageHeader,
   Skeleton,
+  toast,
 } from '@mitdrone/ui';
 import { useQuery } from '@tanstack/react-query';
 
@@ -88,7 +89,58 @@ export function VendorApplicationDetail({ id }: { id: string }) {
           </dl>
         </CardContent>
       </Card>
+      <ReviewDocuments id={record.id} />
       {actions.dialogs}
     </>
+  );
+}
+
+function ReviewDocuments({ id }: { id: string }) {
+  const files = useBackendFiles({ purpose: 'ORGANIZATION_DOCUMENT', resourceId: id, limit: 100 });
+  const download = useBackendFileDownload();
+  if (files.isPending) return <Skeleton className="h-16 w-full" />;
+  if (files.isError)
+    return (
+      <ErrorState description={getErrorMessage(files.error)} onRetry={() => files.refetch()} />
+    );
+  const rows = files.data as { id: string; fileName: string; status: string }[];
+  async function open(fileId: string) {
+    try {
+      const result = (await download.mutateAsync(fileId)) as { url: string };
+      window.open(result.url, '_blank', 'noopener,noreferrer');
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    }
+  }
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Organization documents</CardTitle>
+      </CardHeader>
+      <CardContent>
+        {rows.length === 0 ? (
+          <p>No documents uploaded yet.</p>
+        ) : (
+          <ul>
+            {rows.map((file) => (
+              <li key={file.id} className="flex items-center justify-between gap-3 py-2">
+                <span>{file.fileName}</span>
+                {file.status === 'READY' ? (
+                  <Button
+                    variant="outline"
+                    disabled={download.isPending}
+                    onClick={() => void open(file.id)}
+                  >
+                    Download
+                  </Button>
+                ) : (
+                  <span>{file.status}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
   );
 }

@@ -321,7 +321,7 @@ function extractDocuments(response: unknown): { id: string; fileName: string; st
 }
 
 /** Organization documents via the backend files API (ORGANIZATION_DOCUMENT uploads). */
-function OrganizationDocuments({ orgId }: { orgId: string }) {
+export function OrganizationDocuments({ orgId }: { orgId: string }) {
   const files = useBackendFiles({ purpose: 'ORGANIZATION_DOCUMENT', resourceId: orgId });
   const uploadFile = useBackendUploadFile();
   const download = useBackendFileDownload();
@@ -403,6 +403,8 @@ function OrganizationDocuments({ orgId }: { orgId: string }) {
         </label>
         {files.isPending ? (
           <Skeleton className="h-16 w-full" />
+        ) : files.isError ? (
+          <p role="alert">{getErrorMessage(files.error)}</p>
         ) : documents.length === 0 ? (
           <p className="text-muted-foreground text-sm">No documents uploaded yet.</p>
         ) : (

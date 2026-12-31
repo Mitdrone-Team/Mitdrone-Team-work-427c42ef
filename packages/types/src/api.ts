@@ -149,7 +149,7 @@ export interface TimeSeriesPoint {
 export interface VendorDashboardData {
   revenue: Money;
   orders: number;
-  conversionRate: number;
+  conversionRate: number | null;
   salesSeries: TimeSeriesPoint[];
   topProducts: { productId: ID; title: string; units: number; revenue: Money }[];
 }

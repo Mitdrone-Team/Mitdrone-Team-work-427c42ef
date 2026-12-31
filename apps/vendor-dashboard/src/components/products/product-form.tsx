@@ -53,6 +53,8 @@ import { ListingCommission } from './listing-commission';
 
 import type { z } from 'zod';
 
+import { env } from '@/lib/env';
+
 // TipTap is only downloaded on the pages that edit descriptions.
 const RichTextEditor = dynamic(() => import('./rich-text-editor'), {
   ssr: false,
@@ -193,6 +195,7 @@ export function ProductImageUpload({
         {value.map((img) => (
           <div key={img.id} className="relative aspect-square overflow-hidden rounded-lg border">
             <Image
+              unoptimized={img.url.startsWith('http')}
               src={img.url}
               alt={`Product photo ${img.id}`}
               className="h-full w-full object-cover"
@@ -354,8 +357,35 @@ function Editor({ product }: { product?: Product }) {
             if (product) {
               await update.mutateAsync({ ...values, listingType: 'sale' });
             } else {
-              const created = await create.mutateAsync({ ...values, listingType: 'sale' });
-              if (pendingFiles.length > 0) {
+              const uploadFirst =
+                pendingFiles.length > 0 && env.NEXT_PUBLIC_ENABLE_MOCKS === 'false';
+              const created = await create.mutateAsync({
+                ...values,
+                listingType: 'sale',
+                ...(uploadFirst && { deferSubmission: true }),
+              });
+              if (uploadFirst) {
+                try {
+                  for (const file of pendingFiles) {
+                    await uploadFile.mutateAsync({
+                      file,
+                      purpose: 'OFFER_IMAGE',
+                      resourceId: created.id,
+                    });
+                  }
+                  // Each completed photo increments the offer version.
+                  const current = (await api.seller.product(v, created.id)) as Product & {
+                    version: number;
+                  };
+                  await api.backend.vendorOffers.submit(v, created.id, {
+                    expectedVersion: current.version,
+                  });
+                } catch (error) {
+                  toast.error('Listing saved as a draft', { description: getErrorMessage(error) });
+                  router.push('/products');
+                  return;
+                }
+              } else if (pendingFiles.length > 0) {
                 const uploadedImages: { url: string; alt: string }[] = [];
                 for (const [i, file] of pendingFiles.entries()) {
                   const uploaded = await uploadFile.mutateAsync({
@@ -532,15 +562,6 @@ function Editor({ product }: { product?: Product }) {
                   options={CONDITIONS}
                 />
                 <TextField control={form.control} name="brand" label="Brand" />
-                {form.watch('kind') === 'drone' ? (
-                  <TextField
-                    control={form.control}
-                    name="serialNumber"
-                    label="Serial number"
-                    placeholder="e.g. SN-1581F4K"
-                    description="Manufacturer serial number for this drone (optional)."
-                  />
-                ) : null}
                 <CategoryField control={form.control} name="categoryIds" />
                 <TagsField control={form.control} name="tags" />
               </CardContent>

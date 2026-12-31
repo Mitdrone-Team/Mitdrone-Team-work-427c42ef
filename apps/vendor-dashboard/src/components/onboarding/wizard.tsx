@@ -19,6 +19,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  ErrorState,
   Form,
   PageHeader,
   RootError,
@@ -49,6 +50,9 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import type { BankDetails, KYCDocumentType, Vendor, VendorKYC, VendorType } from '@mitdrone/types';
+
+import { OrganizationDocuments } from '@/components/settings/settings-form';
+import { env } from '@/lib/env';
 
 const STEPS = [
   { label: 'Shop Information', icon: Store },
@@ -609,6 +613,18 @@ export function OnboardingWizard() {
   const vendor = vendorQ.data;
   const kyc = kycQ.data;
 
+  if (vendorQ.isError || kycQ.isError) {
+    return (
+      <ErrorState
+        description={getErrorMessage(vendorQ.error ?? kycQ.error)}
+        onRetry={() => {
+          void vendorQ.refetch();
+          void kycQ.refetch();
+        }}
+      />
+    );
+  }
+  if (!user?.vendorId) return <Link href="/application">Start your seller application</Link>;
   if (!vendor || !kyc)
     return (
       <div className="space-y-4">
@@ -616,6 +632,52 @@ export function OnboardingWizard() {
         <Skeleton className="h-96 w-full" />
       </div>
     );
+  // Live verification follows the reviewed organization application. Only the
+  // demo API accepts a separate document and bank details wizard.
+  if (env.NEXT_PUBLIC_ENABLE_MOCKS === 'false') {
+    const approved = kyc.status === 'verified';
+    const suspended = vendor.status === 'suspended';
+    const revise = !suspended && (kyc.status === 'rejected' || kyc.status === 'in_progress');
+    const heading = suspended
+      ? 'Store suspended'
+      : approved
+        ? 'Your store is live'
+        : revise
+          ? 'Changes requested'
+          : 'Under review';
+    return (
+      <>
+        <section className="bg-card space-y-4 rounded-xl border p-6" role="status">
+          {approved ? (
+            <CheckCircle2 className="text-success size-8" aria-hidden />
+          ) : (
+            <FileCheck2 className="size-8" aria-hidden />
+          )}
+          <h1 className="text-2xl font-semibold">{heading}</h1>
+          <p className="font-medium">{kyc.legalName}</p>
+          <p>
+            {suspended
+              ? 'Contact Mitdrone support to resolve this.'
+              : approved
+                ? 'Your seller application has been verified. You can now list products.'
+                : revise
+                  ? kyc.rejectionReason || 'The store owner can review and update the application.'
+                  : 'Your application is awaiting a decision from the review team.'}
+          </p>
+          {approved ? (
+            <Button asChild>
+              <Link href="/products/new">Add product</Link>
+            </Button>
+          ) : !suspended && can('vendor.settings.edit') ? (
+            <Button asChild>
+              <Link href="/application">{revise ? 'Update application' : 'View application'}</Link>
+            </Button>
+          ) : null}
+        </section>
+        {!suspended && can('vendor.settings.edit') && <OrganizationDocuments orgId={vendor.id} />}
+      </>
+    );
+  }
   const businessDone = Boolean(
     kyc.legalName &&
     vendor.businessEmail &&

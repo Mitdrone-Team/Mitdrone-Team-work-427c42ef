@@ -45,6 +45,7 @@ export function ProductCard({
       >
         {primaryImageUrl ? (
           <Image
+            unoptimized={primaryImageUrl.startsWith('http')}
             src={primaryImageUrl}
             alt=""
             fill

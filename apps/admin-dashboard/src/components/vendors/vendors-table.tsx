@@ -59,6 +59,7 @@ const BACKEND_STATUS: Partial<Record<VendorStatus, string>> = {
   approved: 'VERIFIED',
   rejected: 'REJECTED',
   suspended: 'SUSPENDED',
+  draft: 'MORE_INFORMATION_REQUIRED',
 };
 
 function mapBackendOrgStatus(status: unknown): VendorStatus {
@@ -91,20 +92,27 @@ function normalizeOrg(raw: unknown, i: number): Vendor & ReviewTarget {
   const o = (raw ?? {}) as Record<string, unknown>;
   const createdAt = String(o.createdAt ?? o.insertedAt ?? new Date(0).toISOString());
   const status = mapBackendOrgStatus(o.status);
+  const application = o.application as {
+    kind?: string;
+    details?: { businessType?: string; location?: string };
+  } | null;
+  const [city, state] = (application?.details?.location ?? '')
+    .split(',')
+    .map((part) => part.trim());
   return {
     id: String(o.id ?? o.organizationId ?? i),
     version: typeof o.version === 'number' ? o.version : undefined,
     slug: String(o.slug ?? o.id ?? i),
     name: String(o.name ?? o.organizationName ?? 'Unnamed organization'),
     type: mapBackendOrgKind(
-      (o.application as { kind?: string } | null)?.kind ?? o.kind ?? o.type,
+      application?.details?.businessType ?? application?.kind ?? o.kind ?? o.type,
       o.businessType,
     ),
     status,
     description: String(o.description ?? ''),
     email: String(o.businessEmail ?? o.email ?? ''),
-    city: String(o.city ?? o.location ?? ''),
-    state: String(o.state ?? ''),
+    city: String(o.city ?? city ?? ''),
+    state: String(o.state ?? state ?? ''),
     country: String(o.country ?? 'NG'),
     verified: status === 'approved',
     rating: 0,
@@ -114,7 +122,14 @@ function normalizeOrg(raw: unknown, i: number): Vendor & ReviewTarget {
     ownerId: String(o.ownerId ?? o.id ?? i),
     shipping: { handlingDays: 0, regions: [] },
     returnPolicy: '',
-    kycStatus: 'submitted',
+    kycStatus:
+      status === 'approved'
+        ? 'verified'
+        : status === 'pending_review'
+          ? 'submitted'
+          : status === 'draft'
+            ? 'in_progress'
+            : 'rejected',
     createdAt,
     updatedAt: createdAt,
   };
@@ -139,10 +154,10 @@ export function VendorsTable({
   const backend = useBackendOrgReviewQueue({
     page: url.page,
     limit: 10,
-    ...(backendStatus ? { status: backendStatus } : {}),
+    status: backendStatus ?? 'ALL',
     ...(backendKind ? { kind: backendKind } : {}),
   });
-  const mock = useAdminVendors({ page: url.page, pageSize: 10, ...filters });
+  const mock = useAdminVendors({ page: url.page, pageSize: 10, ...filters }, !useBackend);
   const list = useBackend
     ? (() => {
         const raw = backend.data as unknown as

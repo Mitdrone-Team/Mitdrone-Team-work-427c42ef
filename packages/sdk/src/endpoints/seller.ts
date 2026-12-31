@@ -24,21 +24,15 @@ import {
 import type { ApiClient } from '../client';
 
 type OrderQuery = PageParams & { status?: OrderStatus };
-type ProductQuery = PageParams & { status?: ProductStatus; kind?: string };
+type ProductQuery = PageParams & { status?: ProductStatus; kind?: string; category?: string };
 
 /**
  * Vendor dashboard endpoints.
  *
- * NOTE (backend integration): the live backend OpenAPI spec has NO equivalent
- * for most `seller.*` flows — see docs/backend-integration-matrix.md
- * ("Endpoints in frontend with NO backend equivalent": seller.*). The backend
- * offers organization-scoped offer/stock endpoints (see `backendEndpoints`),
- * but there is no vendor order list/detail/status-transition endpoint, no
- * product CRUD with full form fields (offers only reference an existing
- * `productId`), no inventory list, and no organization settings update.
- * Composing these dashboard flows from backend calls proved lossy (status,
- * SKU/inventory, tracking transitions were dropped), so they stay on the
- * frontend seller routes until the backend exposes matching endpoints.
+ * The local API supplies overview, settings, verification, balance, recent
+ * orders and stock reads. Live verification uses the organization application
+ * and private files API. The separate KYC write methods support demo mode.
+ * Use organization routes for detailed order and offer workflows.
  */
 /** Form values use major units (₦). The API stores minor units (kobo). The mock accepts major units too. */
 export const sellerEndpoints = (c: ApiClient) => {
@@ -80,7 +74,7 @@ export const sellerEndpoints = (c: ApiClient) => {
       c.request<Paginated<Product>>('GET', routes.seller.products, { ...p(v), query }),
     product: (v: string, id: string) =>
       c.request<Product>('GET', routes.seller.product, p(v, { id })),
-    createProduct: (v: string, body: ProductFormValues) =>
+    createProduct: (v: string, body: ProductFormValues & { deferSubmission?: boolean }) =>
       c.request<Product>('POST', routes.seller.products, { ...p(v), body }),
     updateProduct: (v: string, id: string, body: Partial<ProductFormValues>) =>
       c.request<Product>('PATCH', routes.seller.product, { ...p(v, { id }), body }),

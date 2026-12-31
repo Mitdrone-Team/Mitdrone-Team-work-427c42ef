@@ -148,7 +148,13 @@ export const useBackendOrgReviewDecision = () => {
       id: string;
       body: Parameters<typeof api.backend.orgReview.review>[1];
     }) => api.backend.orgReview.review(id, body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.backendOrgReview() }),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: keys.backendOrgReview() }),
+        qc.invalidateQueries({ queryKey: keys.admin('vendors') }),
+        qc.invalidateQueries({ queryKey: keys.admin('dashboard') }),
+      ]);
+    },
   });
 };
 
@@ -162,7 +168,13 @@ export const useBackendOrgSuspend = () => {
       id: string;
       body: Parameters<typeof api.backend.orgReview.suspend>[1];
     }) => api.backend.orgReview.suspend(id, body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.backendOrgReview() }),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: keys.backendOrgReview() }),
+        qc.invalidateQueries({ queryKey: keys.admin('vendors') }),
+        qc.invalidateQueries({ queryKey: keys.admin('dashboard') }),
+      ]);
+    },
   });
 };
 
@@ -183,10 +195,13 @@ export const useBackendCreateOffer = (organizationId: string) => {
   return useMutation({
     mutationFn: (body: Parameters<typeof api.backend.vendorOffers.create>[1]) =>
       api.backend.vendorOffers.create(organizationId, body),
-    onSuccess: () =>
-      qc.invalidateQueries({
-        queryKey: keys.backendVendorOffers(organizationId),
-      }),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: keys.backendVendorOffers(organizationId) }),
+        qc.invalidateQueries({ queryKey: keys.seller(organizationId, 'products') }),
+        qc.invalidateQueries({ queryKey: keys.seller(organizationId, 'inventory') }),
+      ]);
+    },
   });
 };
 
@@ -195,10 +210,13 @@ export const useBackendUpdateOffer = (organizationId: string, id: string) => {
   return useMutation({
     mutationFn: (body: Parameters<typeof api.backend.vendorOffers.update>[2]) =>
       api.backend.vendorOffers.update(organizationId, id, body),
-    onSuccess: () =>
-      qc.invalidateQueries({
-        queryKey: keys.backendVendorOffers(organizationId),
-      }),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: keys.backendVendorOffers(organizationId) }),
+        qc.invalidateQueries({ queryKey: keys.seller(organizationId, 'products') }),
+        qc.invalidateQueries({ queryKey: keys.seller(organizationId, 'inventory') }),
+      ]);
+    },
   });
 };
 
@@ -207,10 +225,13 @@ export const useBackendSubmitOffer = (organizationId: string, id: string) => {
   return useMutation({
     mutationFn: (body: Parameters<typeof api.backend.vendorOffers.submit>[2]) =>
       api.backend.vendorOffers.submit(organizationId, id, body),
-    onSuccess: () =>
-      qc.invalidateQueries({
-        queryKey: keys.backendVendorOffers(organizationId),
-      }),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: keys.backendVendorOffers(organizationId) }),
+        qc.invalidateQueries({ queryKey: keys.seller(organizationId, 'products') }),
+        qc.invalidateQueries({ queryKey: keys.seller(organizationId, 'inventory') }),
+      ]);
+    },
   });
 };
 
@@ -219,10 +240,13 @@ export const useBackendArchiveOffer = (organizationId: string, id: string) => {
   return useMutation({
     mutationFn: (body: Parameters<typeof api.backend.vendorOffers.archive>[2]) =>
       api.backend.vendorOffers.archive(organizationId, id, body),
-    onSuccess: () =>
-      qc.invalidateQueries({
-        queryKey: keys.backendVendorOffers(organizationId),
-      }),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: keys.backendVendorOffers(organizationId) }),
+        qc.invalidateQueries({ queryKey: keys.seller(organizationId, 'products') }),
+        qc.invalidateQueries({ queryKey: keys.seller(organizationId, 'inventory') }),
+      ]);
+    },
   });
 };
 
@@ -238,8 +262,9 @@ export const useBackendInventory = (
     enabled: Boolean(organizationId),
   });
 
-export const useBackendStock = (organizationId: string, offerId: string) =>
+export const useBackendStock = (organizationId: string, offerId: string, enabled = true) =>
   useQuery({
+    enabled,
     queryKey: keys.backendInventory(organizationId, 'stock', offerId),
     queryFn: () => api.backend.inventory.getStock(organizationId, offerId),
   });
@@ -249,10 +274,13 @@ export const useBackendInitializeStock = (organizationId: string, offerId: strin
   return useMutation({
     mutationFn: (body: Parameters<typeof api.backend.inventory.initializeStock>[2]) =>
       api.backend.inventory.initializeStock(organizationId, offerId, body),
-    onSuccess: () =>
-      qc.invalidateQueries({
-        queryKey: keys.backendInventory(organizationId, 'stock', offerId),
-      }),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: keys.backendInventory(organizationId, 'stock', offerId) }),
+        qc.invalidateQueries({ queryKey: keys.seller(organizationId, 'products') }),
+        qc.invalidateQueries({ queryKey: keys.seller(organizationId, 'inventory') }),
+      ]);
+    },
   });
 };
 
@@ -261,15 +289,19 @@ export const useBackendAdjustStock = (organizationId: string, offerId: string) =
   return useMutation({
     mutationFn: (body: Parameters<typeof api.backend.inventory.adjustStock>[2]) =>
       api.backend.inventory.adjustStock(organizationId, offerId, body),
-    onSuccess: () =>
-      qc.invalidateQueries({
-        queryKey: keys.backendInventory(organizationId, 'stock', offerId),
-      }),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: keys.backendInventory(organizationId, 'stock', offerId) }),
+        qc.invalidateQueries({ queryKey: keys.seller(organizationId, 'products') }),
+        qc.invalidateQueries({ queryKey: keys.seller(organizationId, 'inventory') }),
+      ]);
+    },
   });
 };
 
-export const useBackendRentalTerms = (organizationId: string, offerId: string) =>
+export const useBackendRentalTerms = (organizationId: string, offerId: string, enabled = true) =>
   useQuery({
+    enabled,
     queryKey: keys.backendInventory(organizationId, 'rental-terms', offerId),
     queryFn: () => api.backend.inventory.getRentalTerms(organizationId, offerId),
   });
@@ -522,6 +554,12 @@ export const useBackendUploadFile = () =>
         pickStringField(completed, ['publicUrl', 'url', 'downloadUrl', 'public_url']) ??
         pickStringField(fileRecord ?? {}, ['publicUrl', 'url', 'public_url']) ??
         pickStringField(session, ['publicUrl', 'url', 'public_url']);
+      if (!url && completedRecord.status === 'READY' && completedRecord.id === fileId) {
+        // The files service signs downloads separately from upload completion.
+        if (input.purpose === 'ORGANIZATION_DOCUMENT') return { id: fileId, url: '' };
+        const signed = (await api.backend.files.download(fileId)) as { url: string };
+        return { id: fileId, url: signed.url };
+      }
       if (!url) {
         throw new Error('Upload completed but the server did not return a public URL');
       }
@@ -584,7 +622,12 @@ export const useBackendCreateProduct = () => {
   return useMutation({
     mutationFn: (body: Parameters<typeof api.backend.staffCatalog.createProduct>[0]) =>
       api.backend.staffCatalog.createProduct(body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.backendStaffCatalog() }),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: keys.backendStaffCatalog() }),
+        qc.invalidateQueries({ queryKey: keys.admin('products') }),
+      ]);
+    },
   });
 };
 
@@ -607,7 +650,12 @@ export const useBackendReviewOffer = () => {
       id: string;
       body: Parameters<typeof api.backend.staffCatalog.reviewOffer>[1];
     }) => api.backend.staffCatalog.reviewOffer(id, body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.backendStaffCatalog() }),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: keys.backendStaffCatalog() }),
+        qc.invalidateQueries({ queryKey: keys.admin('products') }),
+      ]);
+    },
   });
 };
 

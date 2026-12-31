@@ -70,7 +70,7 @@ export function useVendorActions(useBackend = false) {
   const approval = {
     open: target?.action === 'approve',
     onOpenChange: (open: boolean) => !open && close(),
-    title: `Approve ${target?.vendor.name}?`,
+    title: `Approve ${target?.vendor.name ?? 'vendor'}?`,
     description: 'The organization will be verified. The decision is recorded in the audit log.',
     confirmLabel: 'Approve vendor',
     onConfirm: confirm,
@@ -81,7 +81,7 @@ export function useVendorActions(useBackend = false) {
       <ReasonDialog
         open={target?.action === 'reject'}
         onOpenChange={(open) => !open && close()}
-        title={`Reject ${target?.vendor.name}?`}
+        title={`Reject ${target?.vendor.name ?? 'vendor'}?`}
         description="The applicant can respond to the reason and resubmit."
         confirmLabel="Reject vendor"
         destructive
@@ -90,7 +90,7 @@ export function useVendorActions(useBackend = false) {
       <ReasonDialog
         open={target?.action === 'suspend'}
         onOpenChange={(open) => !open && close()}
-        title={`Suspend ${target?.vendor.name}?`}
+        title={`Suspend ${target?.vendor.name ?? 'vendor'}?`}
         description="Their listings are hidden. Record why for the audit log."
         confirmLabel="Suspend vendor"
         destructive

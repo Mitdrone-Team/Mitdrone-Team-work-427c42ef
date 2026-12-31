@@ -15,7 +15,6 @@ import {
   useBackendStock,
   useBackendSubmitOffer,
   useBackendUpdateOffer,
-  useBackendVendorOffers,
   useBulkProducts,
   useDeleteProduct,
   useVendorProducts,
@@ -100,102 +99,6 @@ type BackendOfferRow = Product & {
   rateUnit: string;
 };
 
-function offerStatusToProductStatus(status: unknown): ProductStatus {
-  switch (String(status ?? '').toUpperCase()) {
-    case 'DRAFT':
-      return 'draft';
-    case 'SUBMITTED':
-      return 'pending_review';
-    case 'REJECTED':
-      return 'flagged';
-    case 'PUBLISHED':
-      return 'active';
-    case 'ARCHIVED':
-      return 'archived';
-    default:
-      return 'draft';
-  }
-}
-
-/** Normalize an undocumented backend offer row into the vendor `Product` shape. */
-function normalizeBackendOfferRow(raw: unknown): BackendOfferRow {
-  const o = (raw ?? {}) as Record<string, unknown>;
-  const productSrc = o.product && typeof o.product === 'object' ? o.product : o;
-  const prod = productSrc as Record<string, unknown>;
-  const nestedProduct =
-    o.product && typeof o.product === 'object' ? (o.product as Record<string, unknown>) : undefined;
-  const imagesRaw = Array.isArray(prod.images) ? prod.images : [];
-  const images = imagesRaw.map((img) => {
-    const r = (img ?? {}) as Record<string, unknown>;
-    return { url: String(r.url ?? ''), alt: String(r.alt ?? '') };
-  });
-  const rawAmount = o.amountMinor ?? prod.amountMinor;
-  let amount = Number(prod.price ?? 0);
-  if (
-    typeof rawAmount === 'string' &&
-    rawAmount.trim() !== '' &&
-    !Number.isNaN(Number(rawAmount))
-  ) {
-    amount = Number(rawAmount) / 100;
-  } else if (typeof rawAmount === 'number') {
-    amount = rawAmount / 100;
-  }
-  const mode = String(o.mode ?? prod.mode ?? 'SALE').toUpperCase();
-  const category =
-    prod.category && typeof prod.category === 'object'
-      ? (prod.category as { id?: unknown })
-      : undefined;
-  const categoryIds = Array.isArray(prod.categoryIds)
-    ? prod.categoryIds.map(String)
-    : typeof prod.categoryId === 'string'
-      ? [prod.categoryId]
-      : typeof category?.id === 'string'
-        ? [category.id]
-        : [];
-  const now = new Date().toISOString();
-  return {
-    id: String(o.id ?? prod.id ?? ''),
-    slug: String(o.slug ?? prod.slug ?? o.id ?? ''),
-    title: String(prod.title ?? prod.name ?? o.title ?? 'Untitled offer'),
-    description: String(prod.description ?? ''),
-    shortDescription: String(prod.shortDescription ?? ''),
-    kind: 'drone',
-    listingType: mode === 'RENTAL' ? 'rent' : 'sale',
-    condition: 'new',
-    status: offerStatusToProductStatus(o.status),
-    vendorId: String(o.vendorId ?? prod.vendorId ?? ''),
-    brand: String(prod.brand ?? ''),
-    categoryIds,
-    images,
-    price: {
-      amount,
-      currency: String(o.currency ?? prod.currency ?? 'NGN') as 'NGN' | 'USD' | 'GBP' | 'EUR',
-    },
-    compareAtPrice: undefined,
-    rental: undefined,
-    variants: [],
-    inventory: {
-      sku: String(prod.sku ?? ''),
-      quantity: Number(prod.quantity ?? 0),
-      lowStockThreshold: 5,
-      trackInventory: true,
-      allowBackorder: false,
-    },
-    specs: {},
-    tags: [],
-    rating: 0,
-    reviewCount: 0,
-    salesCount: 0,
-    featured: false,
-    createdAt: String(o.createdAt ?? now),
-    updatedAt: String(o.updatedAt ?? now),
-    version: Number(o.version ?? 1),
-    productId: String(o.productId ?? nestedProduct?.id ?? ''),
-    mode: mode === 'RENTAL' ? 'RENTAL' : 'SALE',
-    rateUnit: String(o.rateUnit ?? prod.rateUnit ?? (mode === 'RENTAL' ? 'day' : 'each')),
-  };
-}
-
 /** Per-offer backend actions (submit for review / archive) using the offer's version. */
 function BackendOfferActions({ orgId, offer }: { orgId: string; offer: BackendOfferRow }) {
   const submit = useBackendSubmitOffer(orgId, offer.id);
@@ -203,15 +106,19 @@ function BackendOfferActions({ orgId, offer }: { orgId: string; offer: BackendOf
   const [pending, setPending] = useState<'submit' | 'archive'>();
   const busy = submit.isPending || archive.isPending;
 
-  const stock = useBackendStock(orgId, offer.id);
+  const [dialog, setDialog] = useState<'stock' | 'terms' | 'images' | 'offer'>();
+  const stock = useBackendStock(
+    orgId,
+    offer.id,
+    dialog === 'stock' && offer.inventory.trackInventory,
+  );
   const initStock = useBackendInitializeStock(orgId, offer.id);
   const adjustStock = useBackendAdjustStock(orgId, offer.id);
-  const terms = useBackendRentalTerms(orgId, offer.id);
+  const terms = useBackendRentalTerms(orgId, offer.id, dialog === 'terms');
   const saveTerms = useBackendConfigureRentalTerms(orgId, offer.id);
 
-  const [dialog, setDialog] = useState<'stock' | 'terms' | 'images' | 'offer'>();
   const stockVersion = Number((stock.data as { version?: number } | undefined)?.version ?? 1);
-  const hasStock = Boolean(stock.data);
+  const hasStock = offer.inventory.trackInventory || Boolean(stock.data);
   const termsVersion = Number((terms.data as { version?: number } | undefined)?.version ?? 1);
 
   const [onHand, setOnHand] = useState('0');
@@ -283,8 +190,12 @@ function BackendOfferActions({ orgId, offer }: { orgId: string; offer: BackendOf
               <Pencil /> Edit
             </Link>
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => setDialog('stock')}>Manage stock</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => setDialog('terms')}>Rental terms</DropdownMenuItem>
+          {offer.mode === 'SALE' && (
+            <DropdownMenuItem onSelect={() => setDialog('stock')}>Manage stock</DropdownMenuItem>
+          )}
+          {offer.mode === 'RENTAL' && (
+            <DropdownMenuItem onSelect={() => setDialog('terms')}>Rental terms</DropdownMenuItem>
+          )}
           <DropdownMenuItem onSelect={() => setDialog('images')}>Manage photos</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setDialog('offer')}>
             Price &amp; listing mode
@@ -318,7 +229,7 @@ function BackendOfferActions({ orgId, offer }: { orgId: string; offer: BackendOf
                 : 'Create the stock record for this offer.'}
             </DialogDescription>
           </DialogHeader>
-          {stock.isPending ? (
+          {stock.isPending && offer.inventory.trackInventory ? (
             <Skeleton className="h-20 w-full" />
           ) : hasStock ? (
             <div className="space-y-3">
@@ -511,6 +422,7 @@ function OfferPhotos({ offerId }: { offerId: string }) {
               className="relative aspect-square overflow-hidden rounded-lg border"
             >
               <Image
+                unoptimized={img.url.startsWith('http')}
                 src={img.url}
                 alt={`Offer photo ${i + 1}`}
                 fill
@@ -602,7 +514,9 @@ function OfferFormDialog({
   const [mode, setMode] = useState<'SALE' | 'RENTAL'>(
     offer?.mode ?? (offer?.listingType === 'rent' ? 'RENTAL' : 'SALE'),
   );
-  const [amount, setAmount] = useState(offer ? String(offer.price.amount) : '');
+  const [amount, setAmount] = useState(
+    offer ? (offer.priceOnRequest ? '' : String(offer.price.amount / 100)) : '',
+  );
   const [currency, setCurrency] = useState<string>(offer?.price.currency ?? 'NGN');
   const [rentalUnit, setRentalUnit] = useState<'HOUR' | 'DAY' | 'WEEK'>(
     offer?.rateUnit === 'HOUR' || offer?.rateUnit === 'WEEK' ? offer.rateUnit : 'DAY',
@@ -816,8 +730,8 @@ export function ProductTable({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only react to the debounced text
   }, [debounced]);
 
-  const backend = useBackendVendorOffers(v ?? '', { page: url.page, limit: 10 });
-  const mock = useVendorProducts(v, {
+  const products = useVendorProducts(v, {
+    ...(useBackend && url.get('category') ? { category: url.get('category')! } : {}),
     page: url.page,
     pageSize: 10,
     ...(status ? { status: status as ProductStatus } : {}),
@@ -828,46 +742,26 @@ export function ProductTable({
   const draftSummary = useVendorProducts(v, { page: 1, pageSize: 1, status: 'draft' });
   const archivedSummary = useVendorProducts(v, { page: 1, pageSize: 1, status: 'archived' });
   const pendingSummary = useVendorProducts(v, { page: 1, pageSize: 1, status: 'pending_review' });
-  const products = backendData
-    ? {
-        data: backendData,
-        meta: { page: url.page, pageSize: 10, total: backendData.length, totalPages: 1 },
-        isPending: false,
-        isError: false,
-        error: null,
-        refetch: () => {},
-      }
-    : useBackend && v
-      ? (() => {
-          const raw = backend.data as unknown as
-            { data?: unknown[]; offers?: unknown[] } | unknown[] | undefined;
-          const rowsRaw = Array.isArray(raw) ? raw : (raw?.data ?? raw?.offers ?? []);
-          const rows = rowsRaw.map(normalizeBackendOfferRow);
-          return {
-            data: rows,
-            meta: { page: url.page, pageSize: 10, total: rows.length, totalPages: 1 },
-            isPending: backend.isPending,
-            isError: backend.isError,
-            error: backend.error as Error | null,
-            refetch: backend.refetch,
-          };
-        })()
-      : mock;
   const categories = useCategories();
   const categoryId = url.get('category');
-  const productList = Array.isArray(products.data) ? products.data : (products.data?.data ?? []);
-  const filteredProductList = productList.filter((product) => {
-    const categoryName =
-      categories.data?.find((c) => product.categoryIds.includes(c.id))?.name ?? '';
-    const query = url.get('q')?.toLowerCase();
-    return (
-      (!categoryId || product.categoryIds.includes(categoryId)) &&
-      (!useBackend || !status || product.status === status) &&
-      (!useBackend ||
-        !query ||
-        `${product.title} ${product.inventory.sku} ${categoryName}`.toLowerCase().includes(query))
-    );
-  });
+  const productList = backendData ?? products.data?.data ?? [];
+  const filteredProductList =
+    useBackend && !backendData
+      ? productList
+      : productList.filter((product) => {
+          const categoryName =
+            categories.data?.find((c) => product.categoryIds.includes(c.id))?.name ?? '';
+          const query = url.get('q')?.toLowerCase();
+          return (
+            (!categoryId || product.categoryIds.includes(categoryId)) &&
+            (!useBackend || !status || product.status === status) &&
+            (!useBackend ||
+              !query ||
+              `${product.title} ${product.inventory.sku} ${categoryName}`
+                .toLowerCase()
+                .includes(query))
+          );
+        });
   const visibleProductList = lowStockOnly
     ? filteredProductList.filter((p) => p.inventory.quantity <= p.inventory.lowStockThreshold)
     : filteredProductList;
@@ -912,7 +806,14 @@ export function ProductTable({
             <div className="flex min-w-[220px] items-center gap-3">
               <span className="bg-muted relative size-12 shrink-0 overflow-hidden rounded-md">
                 {p.images[0] ? (
-                  <Image src={p.images[0].url} alt="" fill sizes="48px" className="object-cover" />
+                  <Image
+                    unoptimized={p.images[0].url.startsWith('http')}
+                    src={p.images[0].url}
+                    alt=""
+                    fill
+                    sizes="48px"
+                    className="object-cover"
+                  />
                 ) : null}
               </span>
               <div className="min-w-0">
@@ -1058,30 +959,15 @@ export function ProductTable({
     [categories.data, url.page, useBackend, v],
   );
 
-  let productMeta: { page: number; pageSize: number; total: number; totalPages: number };
-  let productPending: boolean;
-  let productError: boolean;
-
-  if (Array.isArray(products)) {
-    productMeta = { page: url.page, pageSize: 10, total: products.length, totalPages: 1 };
-    productPending = false;
-    productError = false;
-  } else {
-    const data = products.data;
-    if (Array.isArray(data)) {
-      productMeta = { page: url.page, pageSize: 10, total: data.length, totalPages: 1 };
-    } else {
-      productMeta = data?.meta ?? { page: 1, pageSize: 10, total: 0, totalPages: 1 };
-    }
-    productPending = products.isPending;
-    productError = products.isError;
-  }
-
-  if (productError)
+  const productMeta = backendData
+    ? { page: url.page, total: backendData.length }
+    : (products.data?.meta ?? { page: url.page, total: 0 });
+  const productPending = !backendData && products.isPending;
+  if (!backendData && products.isError)
     return (
       <ErrorState
-        description={getErrorMessage((products as { error: Error }).error)}
-        onRetry={() => (products as { refetch: () => void }).refetch()}
+        description={getErrorMessage(products.error)}
+        onRetry={() => products.refetch()}
       />
     );
 
@@ -1158,7 +1044,7 @@ export function ProductTable({
                         p.title,
                         p.inventory.sku,
                         category,
-                        p.price.amount,
+                        p.price.amount / 100,
                         p.inventory.quantity,
                         p.status,
                         p.rating,

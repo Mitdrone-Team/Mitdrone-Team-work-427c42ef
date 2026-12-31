@@ -81,9 +81,11 @@ function extractImageUrls(response: unknown): string[] {
 }
 
 export const getProducts = async (query: ProductQuery = {}) =>
-  (await serverApi()).catalog.products(query, { next });
+  (await serverApi()).catalog.products(query, { next: vendorCache });
 export const getProduct = cache(async (slug: string) => {
-  const product = await orNotFound((await serverApi()).catalog.product(slug, { next }));
+  const product = await orNotFound(
+    (await serverApi()).catalog.product(slug, { next: vendorCache }),
+  );
   // Published images are served by the backend catalog images endpoints;
   // prefer their URLs and fall back to the images embedded in the offer.
   try {

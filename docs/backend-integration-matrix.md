@@ -1,6 +1,11 @@
 # MITDrone Backend Integration Matrix
 
-Current-state map of the live backend against the frontend SDK. Verified
+The local dashboard implementation adds seller settings, verification status,
+overview, balance, recent orders, inventory, review notifications and staff
+overview queues. Seller verification uses the organization application and
+private files API. Apply the dashboard database migration before use.
+
+The deployed API snapshot below predates these local changes. Verified
 2026-12-20 against the live spec and live probes (see “Verified live shapes”).
 
 - Backend docs: <https://mitdrone.vercel.app/docs>

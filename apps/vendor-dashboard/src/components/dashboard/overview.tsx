@@ -92,7 +92,9 @@ export function Overview({
         <KpiCard
           label="Conversion rate"
           icon={Percent}
-          value={dash.data ? `${dash.data.conversionRate}%` : '–'}
+          value={
+            typeof dash.data?.conversionRate === 'number' ? `${dash.data.conversionRate}%` : '–'
+          }
           loading={dash.isPending}
         />
         <KpiCard
@@ -164,6 +166,8 @@ export function Overview({
           <CardContent>
             {orders.isPending ? (
               <Skeleton className="h-40 w-full" />
+            ) : orders.isError ? (
+              <p role="alert">{getErrorMessage(orders.error)}</p>
             ) : orders.data?.data.length ? (
               <ul className="divide-y">
                 {orders.data.data.map((o) => (
@@ -209,6 +213,8 @@ export function Overview({
           <CardContent>
             {lowStock.isPending ? (
               <Skeleton className="h-40 w-full" />
+            ) : lowStock.isError ? (
+              <p role="alert">{getErrorMessage(lowStock.error)}</p>
             ) : lowStock.data?.data.length ? (
               <ul className="divide-y">
                 {lowStock.data.data.map((p) => (

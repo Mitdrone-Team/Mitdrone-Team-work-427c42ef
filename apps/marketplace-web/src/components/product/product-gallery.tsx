@@ -36,6 +36,7 @@ export function ProductGallery({
     <div className="space-y-3">
       <div className="bg-muted relative aspect-[4/3] overflow-hidden rounded-2xl border">
         <Image
+          unoptimized={current.url.startsWith('http')}
           src={current.url}
           alt={current.alt || title}
           fill
@@ -58,7 +59,14 @@ export function ProductGallery({
                   i === index && 'ring-primary ring-2',
                 )}
               >
-                <Image src={image.url} alt="" fill sizes="80px" className="object-cover" />
+                <Image
+                  unoptimized={image.url.startsWith('http')}
+                  src={image.url}
+                  alt=""
+                  fill
+                  sizes="80px"
+                  className="object-cover"
+                />
               </button>
             </li>
           ))}

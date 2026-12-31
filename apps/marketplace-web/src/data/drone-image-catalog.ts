@@ -262,6 +262,12 @@ export function getProductImages({ slug, fallback }: { slug: string; fallback: P
   primary: string;
   gallery: { url: string; alt: string }[];
 } {
+  if (fallback[0]?.url && process.env.NEXT_PUBLIC_ENABLE_MOCKS === 'false') {
+    return {
+      primary: fallback[0].url,
+      gallery: fallback.map((image) => ({ url: image.url, alt: image.alt ?? '' })),
+    };
+  }
   const mapped = productImageCatalog[slug];
   if (mapped) {
     return {

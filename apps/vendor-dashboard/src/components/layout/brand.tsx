@@ -1,6 +1,8 @@
 import Image from 'next/image';
 import Link from 'next/link';
 
+import logo from '../../../public/images/branding/mitdrone-logo.png';
+
 export function Brand({
   compact = false,
   logoClassName = 'size-8',
@@ -15,9 +17,7 @@ export function Brand({
       className="inline-flex items-center gap-2 font-semibold tracking-tight"
     >
       <Image
-        // Keep this relative so it resolves under /seller locally and at
-        // the storefront rewrite, and at / on the standalone Vercel app.
-        src="images/branding/mitdrone-logo.png"
+        src={logo}
         alt="Mitdrone"
         width={1230}
         height={1278}
