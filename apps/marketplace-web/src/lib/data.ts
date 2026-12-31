@@ -37,7 +37,7 @@ async function orNotFound<T>(promise: Promise<T>): Promise<T> {
 
 /**
  * List getters for domains with no backend equivalent (categories,
- * manufacturers, services, content, live, search, public vendor directory —
+ * manufacturers, services, live, search, public vendor directory —
  * see docs/backend-integration-matrix.md) degrade to empty results when the
  * live backend answers 404 (endpoint absent) or 401 (auth-only endpoint such
  * as GET /organizations), so SSG and public pages render empty states
@@ -155,29 +155,18 @@ export const getLiveSessionsBy = async (
     (await serverApi()).live.sessions(query, { next: { revalidate: 15 } }),
     emptyPaginated(query.pageSize),
   );
-const publicInfoPages = buildContentPages().filter(
-  (page) => page.section === 'company' || page.section === 'support',
+
+// The live API has no content endpoints. Keep navigation, static paths and sitemap in sync.
+const publicInfoPages = buildContentPages();
+
+export const getContentPages = cache(async (section?: ContentSection) =>
+  section ? publicInfoPages.filter((page) => page.section === section) : publicInfoPages,
 );
 
-export const getContentPages = cache(async (section?: ContentSection) => {
-  if (section === 'company' || section === 'support') {
-    return publicInfoPages.filter((page) => page.section === section);
-  }
-  const pages = await orEmpty((await serverApi()).content.pages(section, { next }), []);
-  return section
-    ? pages
-    : [
-        ...publicInfoPages,
-        ...pages.filter((page) => page.section !== 'company' && page.section !== 'support'),
-      ];
-});
 export const getContentPage = cache(async (slug: string, section: ContentSection) => {
-  if (section === 'company' || section === 'support') {
-    const page = publicInfoPages.find((page) => page.slug === slug && page.section === section);
-    if (!page) notFound();
-    return page;
-  }
-  return orNotFound((await serverApi()).content.page(slug, { next }));
+  const page = publicInfoPages.find((page) => page.slug === slug && page.section === section);
+  if (!page) notFound();
+  return page;
 });
 
 /* ------------------------------------------------------------------ backend */

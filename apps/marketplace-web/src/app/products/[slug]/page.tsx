@@ -13,19 +13,11 @@ import { RatingStars } from '@/components/product/rating-stars';
 import { RentalRequest } from '@/components/product/rental-request';
 import { ReviewsSection } from '@/components/product/reviews';
 import { getCategories, getProduct, getProducts, getReviews } from '@/lib/data';
-import { env } from '@/lib/env';
 import { jsonLdString, productJsonLd, sanitizeDescription } from '@/lib/seo';
 
 export const revalidate = 60;
 
 type Props = { params: Promise<{ slug: string }> };
-
-/** Pre-render the top mock products. Live products render on demand. */
-export async function generateStaticParams() {
-  if (env.NEXT_PUBLIC_ENABLE_MOCKS === 'false') return [];
-  const { data } = await getProducts({ pageSize: 24, sort: 'popular' });
-  return data.map((p) => ({ slug: p.slug }));
-}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const product = await getProduct((await params).slug);

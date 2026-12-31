@@ -8,15 +8,8 @@ import { Breadcrumbs } from '@/components/layout/breadcrumbs';
 import { ListingSkeleton } from '@/components/listing/listing-skeleton';
 import { ProductListing } from '@/components/listing/product-listing';
 import { getCategories } from '@/lib/data';
-import { env } from '@/lib/env';
-
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<SearchParams> };
-
-export async function generateStaticParams() {
-  if (env.NEXT_PUBLIC_ENABLE_MOCKS === 'false') return [];
-  return (await getCategories()).map((c) => ({ slug: c.slug }));
-}
 
 async function findCategory(slug: string) {
   const category = (await getCategories()).find((c) => c.slug === slug);

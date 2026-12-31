@@ -508,20 +508,110 @@ const CONTENT: Record<ContentSection, string[]> = {
   compliance: ['Drone Regulations', 'Registration Guide', 'Compliance Resources'],
 };
 
+const guidance: Record<string, [summary: string, ...paragraphs: string[]]> = {
+  'Buyer Protection': [
+    'Keep a record of your purchase and report problems with your order.',
+    'Before checkout, review the listing, condition, included accessories and return terms. Save the listing and your order confirmation.',
+    'When your order arrives, check the model, serial number and accessories before confirming delivery. Photograph any damage to the packaging or item.',
+    'If the order is missing, damaged or different from the listing, use Contact Support. Include your order number, tracking details and photos. Never share a password, PIN or one-time code.',
+  ],
+  'Seller Protection': [
+    'Document the condition and delivery of each order.',
+    'Check the order in your seller account before dispatch. Keep photos of the item, serial number, packaging and proof of shipment in case a buyer reports a problem.',
+  ],
+  'Verified Sellers': [
+    'Review the seller before placing an order.',
+    'Open the seller profile from the listing. Check the displayed verification status and reviews, and ask about any unclear product details before checkout.',
+  ],
+  'Product Verification': [
+    'Compare the item you receive with the listing.',
+    'Check model numbers, condition, accessories and warranty documents. Keep the packaging and photograph any differences for support.',
+  ],
+  'Drone Verification': [
+    'Check the aircraft, controller and batteries before use.',
+    'Compare serial numbers with the supplied records. Inspect the frame, propellers and batteries for damage. Do not fly a damaged aircraft.',
+  ],
+  'Safety Centre': [
+    'Keep your account and payments secure.',
+    'Use marketplace checkout. If someone asks for a transfer outside checkout or requests a sign-in code, stop and report the message to support.',
+  ],
+  'Drone Buying Guide': [
+    'Choose a drone for the work you plan to do.',
+    'Compare payload, camera, flight time and operating conditions. Include spare batteries, chargers and replacement parts in your budget.',
+  ],
+  'Drone Guides': [
+    'Prepare for your first flight with a new aircraft.',
+    'Read the manual for your model. Review the controls, landing procedure and signal-loss settings before you fly.',
+  ],
+  Blog: [
+    'Looking for practical advice?',
+    'Open the Drone Buying Guide to compare models or Drone Guides to prepare for a first flight.',
+  ],
+  'Drone News': [
+    'Check updates that affect your aircraft.',
+    'Use the manufacturer’s release notes for firmware changes and the aviation authority’s notices for operating restrictions.',
+  ],
+  'Mitdrone Academy': [
+    'Find training suited to your experience.',
+    'Contact support with your location, aircraft model and learning goals to ask about training options.',
+  ],
+  'Mitdrone Clubs': [
+    'Connect with other drone pilots.',
+    'Contact support with your city and interests to ask about local groups or events.',
+  ],
+  FAQs: [
+    'Where can I get help with an order?',
+    'Open Contact Support under Support. Include your order number and a description of the issue.',
+  ],
+  Enterprise: [
+    'Plan a drone deployment for your organisation.',
+    'Describe the sites, working conditions, payloads and training needs in your enquiry.',
+  ],
+  'Bulk Orders': [
+    'Prepare a multi-unit order.',
+    'List the models, quantities, delivery locations and required dates. Include any spare parts or accessories.',
+  ],
+  'Request a Quote': [
+    'Tell us what you need to price.',
+    'Include your intended use, preferred models, quantities and delivery location in the form below.',
+  ],
+  Procurement: [
+    'Prepare your purchasing requirements.',
+    'Include the technical specifications, delivery milestones and documentation your procurement team needs.',
+  ],
+  'Fleet Management': [
+    'Plan maintenance and support across your fleet.',
+    'Include the number of aircraft, models, locations and maintenance needs in your enquiry.',
+  ],
+  'Drone Regulations': [
+    'Check current requirements before flying.',
+    'Consult the Nigerian Civil Aviation Authority for the rules that apply to your aircraft, location and intended operation.',
+  ],
+  'Registration Guide': [
+    'Prepare your aircraft details.',
+    'Have the make, model, serial number and ownership records available when checking the official registration process.',
+  ],
+  'Compliance Resources': [
+    'Keep your operating records accessible.',
+    'Check official aviation notices and review the validity of any approvals relevant to your planned flight.',
+  ],
+};
+
 export function buildContentPages(): ContentPage[] {
   return (Object.entries(CONTENT) as [ContentSection, string[]][]).flatMap(([section, titles]) =>
     titles.map((title) => {
-      const regulatory = section === 'compliance';
+      const copy = guidance[title];
+      if (copy) {
+        const [summary, ...body] = copy;
+        return { slug: slugify(title), section, title, summary, body, placeholder: false };
+      }
       return {
         slug: slugify(title),
         section,
         title,
         summary: `${title} on Mitdrone, the secure marketplace for verified drones, equipment and services.`,
         body: [
-          regulatory
-            ? // TODO: Mitdrone compliance team must verify all regulatory (NCAA) content before launch.
-              'Editorial placeholder: regulatory details must be verified by the Mitdrone compliance team before launch.'
-            : `This is placeholder copy for "${title}". The Mitdrone content team will replace it before launch.`,
+          `This is placeholder copy for "${title}". The Mitdrone content team will replace it before launch.`,
           'Mitdrone connects buyers, sellers, manufacturers and service providers across Nigeria and Africa, with verified sellers and protected payments.',
           'Need help right now? Contact support from the Help Centre and we will get back to you.',
         ],
